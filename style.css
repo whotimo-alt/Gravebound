@@ -105,3 +105,12 @@ em { font-style: normal; }
   .slot.relic { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Cleaner menus */
+button { border-radius: 14px; }
+.menu { display: grid; gap: 12px; max-width: 280px; margin: 32px auto 0; }
+.menu button { padding: 16px; font-size: 20px; }
+.menu .quiet { background: none; border-color: transparent; color: var(--ash); font-size: 15px; }
+.map { gap: 12px; }
+.map button, .starters button, .shop button, .cards button { box-shadow: 0 4px 14px #0004; }
+.actions button { min-width: 140px; }
