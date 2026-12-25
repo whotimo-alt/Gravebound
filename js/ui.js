@@ -1,0 +1,266 @@
+// Menus, saved progress, HUD, input and the main loop.
+const $ = id => document.getElementById(id);
+const icon = (def, size = 28) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="color:${def.color}" aria-hidden="true">${def.icon}</svg>`;
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+let paused = false, panelOpen = false, panelAt = 0, stageChosen = 0;
+
+// ---------- Fullscreen ----------
+// iPhone Safari has no fullscreen button for web pages, so there the way in is the Home Screen.
+const touch = matchMedia('(pointer: coarse)').matches;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installed = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+const root = document.documentElement, goFull = root.requestFullscreen || root.webkitRequestFullscreen;
+const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toggleFull() {
+  const result = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : goFull.call(root);
+  if (result && result.catch) result.catch(() => {});
+}
+const fullButton = () => goFull && !installed ? '<button data-act="full">Full screen</button>' : '';
+const homeHint = () => isApple && !installed ? '<p class="hint">To play in full screen, tap Share in Safari, then Add to Home Screen, and open Gravebound from there.</p>' : '';
+
+// ---------- Saved progress ----------
+const SAVE_KEY = 'gravebound-save';
+let save = { cleared: 0, coins: 0, blessings: {} };   // cleared: how many stages have been beaten
+try {
+  const old = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (old && typeof old === 'object') save = { ...save, ...old };
+} catch {}
+function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {} }
+
+// ---------- Panels ----------
+function showPanel(html, kind) {
+  $('panel').className = kind;
+  $('panel').innerHTML = html;
+  $('overlay').hidden = false;
+  $('overlay').scrollTop = 0;
+  panelOpen = true;
+  panelAt = performance.now();
+  releaseStick();
+}
+function hidePanel() { $('overlay').hidden = true; panelOpen = false; }
+const coins = n => `<b class="coins">${n.toLocaleString()} grave coin${n === 1 ? '' : 's'}</b>`;
+
+function showMap() {
+  S = null; paused = false;
+  $('hud').hidden = true;
+  backdrop = Math.min(save.cleared, STAGES.length - 1);
+  const done = save.cleared >= STAGES.length;
+  showPanel(`
+    <h1>Gravebound</h1>
+    <p class="lead">${done ? 'Morwen is dead and the graves are quiet. Any stage can still be walked again.' : 'Five places stand between you and the Last Queen. Your weapons strike on their own. You keep moving.'}</p>
+    <ol class="map">${STAGES.map((s, i) => {
+      const open = i <= save.cleared, beaten = i < save.cleared;
+      return `<li><button data-stage="${i}" ${open ? '' : 'disabled'} class="${i === save.cleared ? 'next' : ''}" style="--ground:${s.ground[0]};--grass:${s.ground[3]}">
+        <strong>${s.name}</strong><em>${beaten ? 'Cleared' : open ? 'Enter' : 'Locked'}</em>
+        <span>${open ? s.text : `Beat ${STAGES[i - 1].name} to open the way.`}</span></button></li>`;
+    }).join('')}</ol>
+    <div class="actions"><button data-act="shop">Blessings</button>${fullButton()}${coins(save.coins)}</div>${homeHint()}`, 'title');
+}
+
+function showWeapons(i) {
+  stageChosen = backdrop = i;
+  showPanel(`
+    <h1 class="small">${STAGES[i].name}</h1>
+    <h2>Choose your first weapon</h2>
+    <div class="starters">${Object.entries(WEAPONS).map(([id, w]) => `
+      <button data-start="${id}">${icon(w, 34)}<strong>${w.name}</strong><span>${w.text}</span></button>`).join('')}</div>
+    <p class="hint">${touch ? 'Drag anywhere to move.' : 'Move with WASD, arrow keys, or by dragging. Esc pauses, M mutes.'}</p>
+    <div class="actions"><button data-act="map">Back</button></div>`, 'title');
+}
+
+function showShop() {
+  const top = $('overlay').scrollTop;
+  showPanel(`
+    <h1 class="small">Blessings</h1>
+    <p class="lead">Kept forever, in every run. You have ${coins(save.coins)}. Every run earns more, win or lose.</p>
+    <div class="shop">${Object.entries(BLESSINGS).map(([id, b]) => {
+      const owned = save.blessings[id] || 0, full = owned >= b.max, price = full ? 0 : blessingPrice(id, owned);
+      return `<button data-buy="${id}" ${full || price > save.coins ? 'disabled' : ''} class="${full ? 'full' : ''}">${icon(b.icon ? b : RELICS[id], 30)}
+        <strong>${b.name}</strong><em>${full ? 'Complete' : price}</em><span>${b.text}</span>${pips(owned, b.max)}</button>`;
+    }).join('')}</div>
+    <div class="actions"><button data-act="map">Back to the map</button></div>`, 'title');
+  $('overlay').scrollTop = top;
+}
+
+function buy(id) {
+  const owned = save.blessings[id] || 0;
+  if (owned >= BLESSINGS[id].max || save.coins < blessingPrice(id, owned)) return;
+  save.coins -= blessingPrice(id, owned);
+  save.blessings[id] = owned + 1;
+  store();
+  sound('level');
+  showShop();
+  const again = document.querySelector(`[data-buy="${id}"]`);
+  if (!again.disabled) again.focus();
+}
+
+function start(weapon) {
+  newRun(weapon, stageChosen, save.blessings);
+  paused = false;
+  hidePanel();
+  $('hud').hidden = false;
+  shown = '';
+}
+
+function pips(level, max) { return `<span class="pips" aria-label="Level ${level} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`; }
+
+function card(c, i) {
+  if (c.kind === 'heal') return `<button data-pick="${i}"><em>Rest</em><strong>Mend wounds</strong><span>Recover 30 health</span></button>`;
+  if (c.kind === 'relic') {
+    const r = RELICS[c.id];
+    return `<button data-pick="${i}">${icon(r, 42)}<em>${c.level === 1 ? 'New relic' : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, RELIC_MAX_LEVEL)}</button>`;
+  }
+  const w = WEAPONS[c.id];
+  if (c.kind === 'evolve') return `<button data-pick="${i}" class="evolve">${icon(w, 42)}<em>Evolve ${w.name}</em><strong>${w.evo.name}</strong><span>${w.evo.text}</span></button>`;
+  return `<button data-pick="${i}">${icon(w, 42)}<em>${c.level === 1 ? 'New weapon' : 'Weapon'}</em><strong>${w.name}</strong><span>${c.level === 1 ? w.text : w.levels[c.level - 1].note}</span>${pips(c.level, w.levels.length)}</button>`;
+}
+
+function showChoices() {
+  const evolving = S.choices.some(c => c.kind === 'evolve');
+  const title = { level: `Level ${S.level}`, chest: 'You open the chest', boss: 'Spoils of the fallen', head: 'A gift before you go' }[S.choiceFrom];
+  sound(evolving ? 'evolve' : 'level');
+  showPanel(`<h2>${title}${evolving ? ': a weapon can evolve' : ''}</h2>
+    <div class="cards">${S.choices.map(card).join('')}</div>
+    ${S.rerolls > 0 ? `<div class="actions"><button data-act="reroll">Swap cards (${S.rerolls} left)</button></div>` : ''}
+    ${touch ? '' : `<p class="hint">Click a card, or press ${S.choices.length > 1 ? `1 to ${S.choices.length}` : '1'}.</p>`}`, 'choices');
+}
+
+function showPause() {
+  paused = true;
+  const pct = x => `${Math.round(x * 100)}%`;
+  const stats = [['Health', `${Math.ceil(S.hero.hp)} of ${maxHp()}`], ['Move speed', pct(1 + bonus('boots'))], ['Damage', pct(1 + bonus('might'))],
+    ['Weapon speed', pct(1 + bonus('haste'))], ['Weapon size', pct(1 + bonus('reach'))], ['Damage taken', pct(1 - Math.min(0.65, bonus('ward')))],
+    ['Healing each second', (HERO.regen + bonus('regen')).toFixed(2)], ['Critical chance', pct(bonus('crit'))]];
+  showPanel(`<h2>Paused</h2><dl class="stats">${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    <div class="actions"><button data-act="resume" class="main">Resume</button><button data-act="sound">Sound: ${muted ? 'off' : 'on'}</button>${fullButton()}<button data-act="quit">End run</button></div>`, 'pause');
+}
+
+function showEnd() {
+  const won = S.over === 'won', last = S.stage === STAGES.length - 1, earned = coinsFor(S), opened = won && S.stage === save.cleared;
+  save.coins += earned;
+  if (opened) save.cleared++;
+  store();
+  const total = S.weapons.reduce((sum, w) => sum + (S.dealt[w.id] || 0), 0) || 1;
+  const rows = S.weapons.map(w => ({ w, d: S.dealt[w.id] || 0 })).sort((a, b) => b.d - a.d).map(({ w, d }) => {
+    const def = WEAPONS[w.id];
+    return `<li>${icon(def, 22)}<span>${w.evolved ? def.evo.name : `${def.name}, level ${w.level}`}</span><b>${Math.round(d).toLocaleString()}</b><i style="width:${d / total * 100}%;background:${def.color}"></i></li>`;
+  }).join('');
+  const title = won ? (last ? 'Dawn breaks' : `${stage().bosses.at(-1).name} has fallen`) : S.over === 'left' ? 'You turned back' : 'You have fallen';
+  const story = won && last ? 'Morwen is dust. For the first time in a hundred years the sun climbs over the graves, and nothing beneath them stirs. Your lantern can go out now. ' : '';
+  const next = won && !last;
+  showPanel(`<h1 class="small">${title}</h1>
+    <p class="lead">${story}You lasted ${clock(S.time)}, reached level ${S.level}, slew ${S.kills.toLocaleString()} and earned ${coins(earned)}.${opened && next ? ` The way to ${STAGES[S.stage + 1].name} is open.` : ''}</p>
+    <h2>Damage dealt</h2><ul class="report">${rows}</ul>
+    <div class="actions">${next ? '<button data-act="next" class="main">Next stage</button>' : last && won ? '' : '<button data-act="again" class="main">Try again</button>'}<button data-act="shop">Blessings</button><button data-act="map">Map</button></div>`, `end ${won && last ? 'dawn' : ''}`);
+}
+
+function pickChoice(i) {
+  // Short guard, so a tap meant for steering doesn't pick a card.
+  if (!S || !S.choices || !S.choices[i] || performance.now() - panelAt < 250) return;
+  choose(S.choices[i]);
+  hidePanel();
+}
+
+const ACTIONS = {
+  resume() { paused = false; hidePanel(); },
+  quit() { paused = false; hidePanel(); finish('left'); },
+  sound() { muted = !muted; showPause(); },
+  full: toggleFull,
+  map: showMap,
+  shop() { S = null; $('hud').hidden = true; showShop(); },
+  next() { showWeapons(S.stage + 1); S = null; $('hud').hidden = true; },
+  again() { stageChosen = S.stage; start(S.weapons[0].id); },
+  reroll() { if (reroll()) showChoices(); },
+};
+$('panel').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b || b.disabled) return;
+  wakeAudio();
+  const { stage: st, start: weapon, pick: choice, buy: blessing, act } = b.dataset;
+  if (st) showWeapons(+st);
+  else if (weapon) start(weapon);
+  else if (choice) pickChoice(+choice);
+  else if (blessing) buy(blessing);
+  else if (act) ACTIONS[act]();
+});
+
+// ---------- HUD ----------
+let shown = '';
+function updateHud() {
+  $('xp').style.transform = `scaleX(${Math.min(1, S.xp / xpNeeded(S.level))})`;
+  $('time').textContent = clock(S.time);
+  $('level').textContent = `Level ${S.level}`;
+  $('kills').textContent = `${S.kills.toLocaleString()} slain`;
+  $('boss').hidden = !S.boss;
+  if (S.boss) { $('bossName').textContent = S.boss.name; $('bossHp').style.transform = `scaleX(${Math.max(0, S.boss.hp / S.boss.maxHp)})`; }
+  const key = JSON.stringify([S.weapons.map(w => [w.id, w.level, w.evolved]), S.relics]);
+  if (key === shown) return;
+  shown = key;
+  $('build').innerHTML = `<div>${S.weapons.map(w => {
+    const d = WEAPONS[w.id];
+    return `<div class="slot ${w.evolved ? 'evolved' : ''}" title="${w.evolved ? d.evo.name : d.name}">${icon(d)}<small>${w.evolved ? '★' : w.level}</small></div>`;
+  }).join('')}</div><div>${Object.entries(S.relics).map(([id, level]) => `<div class="slot relic" title="${RELICS[id].name}">${icon(RELICS[id], 20)}<small>${level}</small></div>`).join('')}</div>`;
+}
+
+// ---------- Input ----------
+const keys = new Set();
+const MOVES = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+let stick = null;
+
+function readInput() {
+  let x = 0, y = 0;
+  for (const k of keys) { x += MOVES[k][0]; y += MOVES[k][1]; }
+  if (stick) { x = stick.dx / 50; y = stick.dy / 50; }
+  input.x = x; input.y = y;
+}
+function releaseStick() { stick = null; $('stick').hidden = true; }
+
+addEventListener('keydown', ev => {
+  wakeAudio();
+  if (MOVES[ev.code]) { keys.add(ev.code); if (S && !panelOpen) ev.preventDefault(); }
+  else if (ev.code === 'KeyM' && !ev.repeat) { muted = !muted; }
+  else if ((ev.code === 'Escape' || ev.code === 'KeyP') && !ev.repeat && S && !S.over && !S.choices) {
+    if (paused) ACTIONS.resume(); else showPause();
+  } else if (/^(Digit|Numpad)[1-3]$/.test(ev.code)) pickChoice(+ev.code.slice(-1) - 1);
+});
+addEventListener('keyup', ev => keys.delete(ev.code));
+function autoPause() { keys.clear(); releaseStick(); if (S && !S.over && !panelOpen && !S.choices) showPause(); }
+addEventListener('blur', autoPause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+$('pause').addEventListener('click', autoPause);
+// Stops iOS from pinch-zooming the page.
+document.addEventListener('gesturestart', ev => ev.preventDefault());
+
+canvas.addEventListener('pointerdown', ev => {
+  if (!S || panelOpen || stick) return;
+  wakeAudio();
+  canvas.setPointerCapture(ev.pointerId);
+  stick = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: 0, dy: 0 };
+  $('stick').hidden = false;
+  $('stick').style.translate = `${ev.clientX}px ${ev.clientY}px`;
+  $('knob').style.translate = '0 0';
+});
+canvas.addEventListener('pointermove', ev => {
+  if (!stick || ev.pointerId !== stick.id) return;
+  const dx = ev.clientX - stick.x, dy = ev.clientY - stick.y, k = Math.min(1, 50 / (Math.hypot(dx, dy) || 1));
+  stick.dx = dx * k; stick.dy = dy * k;
+  $('knob').style.translate = `${stick.dx}px ${stick.dy}px`;
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, ev => { if (stick && ev.pointerId === stick.id) releaseStick(); });
+
+// ---------- Main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.04, (now - last) / 1000);
+  last = now;
+  if (S && !paused) {
+    readInput();
+    step(dt);
+    updateHud();
+    if (!panelOpen) { if (S.over) showEnd(); else if (S.choices) showChoices(); }
+  }
+  render(now);
+  requestAnimationFrame(frame);
+}
+showMap();
+requestAnimationFrame(frame);
