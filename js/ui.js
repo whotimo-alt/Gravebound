@@ -40,6 +40,21 @@ function showPanel(html, kind) {
 function hidePanel() { $('overlay').hidden = true; panelOpen = false; }
 const coins = n => `<b class="coins">${n.toLocaleString()} grave coin${n === 1 ? '' : 's'}</b>`;
 
+function showMenu() {
+  S = null; paused = false;
+  $('hud').hidden = true;
+  backdrop = Math.min(save.cleared, STAGES.length - 1);
+  showPanel(`
+    <h1>Gravebound</h1>
+    <div class="menu">
+      <button class="main" data-act="map">Play</button>
+      <button data-act="shop">Blessings</button>
+      ${fullButton()}
+      <button class="quiet" data-act="reset">Reset progress</button>
+    </div>
+    <p class="hint">${coins(save.coins)}</p>${homeHint()}`, 'title');
+}
+
 function showMap() {
   S = null; paused = false;
   $('hud').hidden = true;
@@ -54,7 +69,7 @@ function showMap() {
         <strong>${s.name}</strong><em>${beaten ? 'Cleared' : open ? 'Enter' : 'Locked'}</em>
         <span>${open ? s.text : `Beat ${STAGES[i - 1].name} to open the way.`}</span></button></li>`;
     }).join('')}</ol>
-    <div class="actions"><button data-act="shop">Blessings</button><button data-act="reset">Reset progress</button>${fullButton()}${coins(save.coins)}</div>${homeHint()}`, 'title');
+    <div class="actions"><button data-act="menu">Main menu</button>${coins(save.coins)}</div>${homeHint()}`, 'title');
 }
 
 function showWeapons(i) {
@@ -78,7 +93,7 @@ function showShop() {
       return `<button data-buy="${id}" ${full || price > save.coins ? 'disabled' : ''} class="${full ? 'full' : ''}">${icon(b.icon ? b : RELICS[id], 30)}
         <strong>${b.name}</strong><em>${full ? 'Complete' : price}</em><span>${b.text}</span>${pips(owned, b.max)}</button>`;
     }).join('')}</div>
-    <div class="actions"><button data-act="map">Back to the map</button></div>`, 'title');
+    <div class="actions"><button data-act="menu">Back to the map</button></div>`, 'title');
   $('overlay').scrollTop = top;
 }
 
@@ -108,7 +123,7 @@ function card(c, i) {
   if (c.kind === 'heal') return `<button data-pick="${i}"><em>Rest</em><strong>Mend wounds</strong><span>Recover 30 health</span></button>`;
   if (c.kind === 'relic') {
     const r = RELICS[c.id];
-    return `<button data-pick="${i}">${icon(r, 42)}<em>${c.level === 1 ? 'New relic' : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, RELIC_MAX_LEVEL)}</button>`;
+    return `<button data-pick="${i}">${icon(r, 42)}<em>${c.level === 1 ? 'New relic' : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, r.hero ? 3 : RELIC_MAX_LEVEL)}</button>`;
   }
   const w = WEAPONS[c.id];
   if (c.kind === 'evolve') return `<button data-pick="${i}" class="evolve">${icon(w, 42)}<em>Evolve ${w.name}</em><strong>${w.evo.name}</strong><span>${w.evo.text}</span></button>`;
@@ -130,7 +145,7 @@ function showPause() {
   const pct = x => `${Math.round(x * 100)}%`;
   const stats = [['Health', `${Math.ceil(S.hero.hp)} of ${maxHp()}`], ['Move speed', pct(1 + bonus('boots'))], ['Damage', pct(1 + bonus('might'))],
     ['Weapon speed', pct(1 + bonus('haste'))], ['Weapon size', pct(1 + bonus('reach'))], ['Damage taken', pct(1 - Math.min(0.65, bonus('ward')))],
-    ['Healing each second', (HERO.regen + bonus('regen')).toFixed(2)], ['Critical chance', pct(bonus('crit'))]];
+    ['Critical chance', pct(bonus('crit'))]];
   showPanel(`<h2>Paused</h2><dl class="stats">${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <div class="actions"><button data-act="resume" class="main">Resume</button><button data-act="sound">Sound: ${muted ? 'off' : 'on'}</button>${fullButton()}<button data-act="quit">End run</button></div>`, 'pause');
 }
@@ -167,6 +182,7 @@ const ACTIONS = {
   sound() { muted = !muted; showPause(); },
   full: toggleFull,
   map: showMap,
+  menu: showMenu,
   reset() {
     if (!confirm('Erase all cleared stages, coins and blessings on this device?')) return;
     try { localStorage.removeItem(SAVE_KEY); } catch {}
@@ -267,5 +283,5 @@ function frame(now) {
   render(now);
   requestAnimationFrame(frame);
 }
-showMap();
+showMenu();
 requestAnimationFrame(frame);

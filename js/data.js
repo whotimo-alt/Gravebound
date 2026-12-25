@@ -4,7 +4,7 @@ const MAX_WEAPONS = 4;
 const MAX_RELICS = 6;
 const RELIC_MAX_LEVEL = 5;
 
-const HERO = { hp: 100, speed: 165, radius: 13, magnet: 110, hurtCooldown: 0.5, regen: 0.3 };
+const HERO = { hp: 100, speed: 165, radius: 13, magnet: 110, hurtCooldown: 0.5 };
 
 // Relics are found during a run and lost after it. `per` is the gain per level.
 // Each character is named by their starting weapon.
@@ -18,7 +18,7 @@ const HEROES = {
 const RELICS = {
   hex: { hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   wide: { hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  tithe: { hero: 'bolt', name: 'Soul Tithe', per: 1, text: 'Curse bursts sometimes heal you', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  tithe: { hero: 'bolt', name: 'Twin Curse', per: 1, text: '+1 homing spirit', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   eye: { hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   long: { hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   split: { hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
@@ -40,12 +40,8 @@ const RELICS = {
     icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>' },
   ward: { name: 'Iron Shroud', per: 0.08, text: 'Take 8% less damage', color: '#9fb0b8',
     icon: '<path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6z"/>' },
-  regen: { name: 'Warm Ember', per: 0.5, text: 'Heal 0.5 more health each second', color: '#f0a060',
-    icon: '<path d="M12 21a6 6 0 0 1-6-6c0-4 4-5 4-11 4 2 8 6 8 11a6 6 0 0 1-6 6z"/>' },
   crit: { name: "Crow's Eye", per: 0.06, text: '+6% chance to strike for 2.5 times the damage', color: '#ffd36a',
     icon: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' },
-  leech: { name: 'Leech Tooth', per: 2, text: 'Heal 2 more health every 20 kills', color: '#c8506a',
-    icon: '<path d="M7 3h10c1 6-1 9-3 11l-2 7-2-7C8 12 6 9 7 3z"/>' },
   martyr: { name: "Martyr's Nail", per: 0.16, text: 'The more hurt you are, the harder you hit: up to +16%', color: '#d08f5a',
     icon: '<path d="M7 4h10M12 4v13M10 14l2 7 2-7"/>' },
   lode: { name: 'Lodestone', per: 0.3, text: '+30% soul pickup range', color: '#79c7c0',
@@ -63,7 +59,6 @@ const BLESSINGS = {
   haste:  { name: 'Fervour', per: 0.04, max: 5, text: 'Weapons work 4% faster' },
   reach:  { name: 'Long Arm', per: 0.04, max: 5, text: '+4% weapon size and range' },
   ward:   { name: 'Thick Skin', per: 0.04, max: 5, text: 'Take 4% less damage' },
-  regen:  { name: 'Mending', per: 0.25, max: 5, text: 'Heal 0.25 more health each second' },
   lode:   { name: 'Beckoning', per: 0.12, max: 5, text: '+12% soul pickup range' },
   head:   { name: 'Early Rites', per: 1, max: 3, price: 2, text: 'Start each run with 1 free upgrade', color: '#7fe0d0', icon: '<path d="M12 20V5M6 11l6-6 6 6"/>' },
   reroll: { name: 'Second Thoughts', per: 1, max: 3, price: 2, text: 'Swap the cards you are offered, once per run', color: '#a9b8ff', icon: '<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>' },

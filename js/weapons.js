@@ -153,7 +153,7 @@ const WEAPONS = {
       if (!ready(w, s, dt)) return;
       const targets = nearest(S.hero.x, S.hero.y, 360, 14);
       if (!targets.length) { w.t = 0.1; return; }
-      if (playing() === 'storm' && S.charge >= 4) { S.charge = 0; s.dmg *= bonus('over') ? 4 : 2.5; }
+      if (playing() === 'storm' && S.charge >= 4) { S.charge = 0; s.dmg *= 2.5 + bonus('over'); }
       for (let i = 0; i < s.n; i++) {
         let at = pick(targets), prev = null;
         const struck = new Set(), points = [{ x: S.hero.x, y: S.hero.y - 14 }];
@@ -345,7 +345,7 @@ function weaponStats(S, w) {
   for (let i = 0; i < w.level; i++) Object.assign(s, def.levels[i]);
   if (w.evolved) Object.assign(s, def.evo);
   const rage = 1 + bonus('martyr') * (1 - S.hero.hp / maxHp()), haste = 1 + bonus('haste');
-  const power = (1 + bonus('might')) * rage;
+  const power = (1 + bonus('might')) * rage * (1 + S.level * 0.04);
   s.dmg *= power;
   if (s.loop) s.loop *= power;
   if (s.cd) s.cd /= haste;
@@ -353,6 +353,7 @@ function weaponStats(S, w) {
   if (s.rate) s.rate /= haste;
   if (s.need) s.need /= haste;
   s.reach = 1 + bonus('reach');
+  if (w.id === 'bolt') s.n += bonus('tithe');
   if (w.id === 'crossbow') s.n += 2 * bonus('split');
   if (w.id === 'storm') s.jumps += 3 * bonus('arc');
   return s;

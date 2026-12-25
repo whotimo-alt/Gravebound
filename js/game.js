@@ -86,7 +86,7 @@ function damage(e, amount, kx, ky, knock, source) {
   if (e.dead) return;
   if (playing() === 'crossbow' && source !== 'world' && dist2(e, S.hero) > 180 ** 2) amount *= 1.35 + 0.35 * bonus('long');
   if (source === 'bolt') e.cursed = true;
-  if (source === 'storm' && bonus('stun') && !e.boss) { e.slow = 1; e.slowUntil = S.time + 0.6; }
+  if (source === 'storm' && bonus('stun') && !e.boss) { e.slow = 1; e.slowUntil = S.time + 0.3 + 0.3 * bonus('stun'); }
   const crit = source !== 'world' && Math.random() < bonus('crit') + 0.2 * bonus('eye');
   if (crit) amount *= 2.5;
   S.dealt[source] = (S.dealt[source] || 0) + Math.min(amount, e.hp);
@@ -106,7 +106,6 @@ function kill(e) {
   burst(e.x, e.y, e.boss ? 60 : 6, e.boss ? '#d9b36a' : '#8fa39a');
   if (playing() === 'bolt' && e.cursed) {
     S.blasts.push({ x: e.x, y: e.y, r: 45 * (1 + 0.6 * bonus('wide')), t: 0, delay: 0.1, dmg: (10 + S.time / 20) * (1 + bonus('hex')), source: 'world', color: '#7fe0d0' });
-    if (bonus('tithe') && Math.random() < 0.06) heal(2);
   }
   // Blood orbs: always from heavy enemies, rarely from the rest.
   if (!e.boss && Math.random() < (e.heavy ? 1 : 0.008)) S.orbs.push({ x: e.x, y: e.y });
@@ -125,7 +124,6 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  if (S.relics.leech && S.kills % 20 === 0) heal(bonus('leech'));
   dropSoul(e.x, e.y, e.xp);
 }
 
@@ -146,9 +144,9 @@ function hurtHero(amount) {
   if (S.time < h.safeUntil || S.over) return;
   h.safeUntil = S.time + HERO.hurtCooldown;
   if (playing() === 'blades' && S.time >= S.guardAt) {
-    S.guardAt = S.time + (bonus('guard') ? 7 : 12);
+    S.guardAt = S.time + 12 - 2.5 * bonus('guard');
     S.fx.push({ kind: 'ring', x: h.x, y: h.y, r: 40, t: 0, life: 0.4, color: '#cfd8dc', fill: true });
-    if (bonus('retort')) S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: 50 + S.time / 6, source: 'world', color: '#cfd8dc' });
+    if (bonus('retort')) S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: (50 + S.time / 6) * bonus('retort'), source: 'world', color: '#cfd8dc' });
     return;
   }
   h.hp -= amount * (1 - Math.min(0.65, bonus('ward')));
@@ -297,7 +295,6 @@ function updateHero(dt) {
     S.charge += dt;
     if (Math.abs(input.x) > 0.1) h.flip = Math.sign(input.x);
   }
-  h.hp = Math.min(maxHp(), h.hp + (HERO.regen + bonus('regen')) * dt);
   // Where the hero has been lately, for the thread and shadow weapons.
   if (S.time >= S.trailAt) {
     S.trailAt = S.time + 0.05;
@@ -527,10 +524,8 @@ function rollChoices() {
     if (isMaxed(w)) sure.push({ kind: 'evolve', id: w.id });
     else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight: 3.2 });
   }
-  if (S.weapons.length < MAX_WEAPONS)
-    for (const id in WEAPONS) if (!HEROES[id] && !S.weapons.some(w => w.id === id)) pool.push({ kind: 'weapon', id, level: 1, weight: 0.8 });
-  for (const id in RELICS) if (RELICS[id].hero === playing() && !S.relics[id]) pool.push({ kind: 'relic', id, level: 1, weight: 1.3 });
-  const slots = Object.keys(S.relics).length < MAX_RELICS;
+  for (const id in RELICS) if (RELICS[id].hero === playing() && (S.relics[id] || 0) < 3) pool.push({ kind: 'relic', id, level: (S.relics[id] || 0) + 1, weight: 2 });
+  const slots = Object.keys(S.relics).filter(id => !RELICS[id].hero).length < MAX_RELICS;
   for (const id in RELICS) {
     if (RELICS[id].hero) continue;
     const level = S.relics[id] || 0;
