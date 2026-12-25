@@ -1,6 +1,13 @@
 // Tuning numbers for everything except weapons. Change these to rebalance the game.
 
-const MAX_WEAPONS = 4;
+const MAX_WEAPONS = 3;
+// The extra weapons only this character can find. A run holds two of them.
+const HERO_WEAPONS = {
+  bolt: ['flask', 'bloom', 'venom', 'hexnova'],
+  crossbow: ['spear', 'thread', 'knives', 'rain'],
+  blades: ['bell', 'shadow', 'cleave', 'quake'],
+  storm: ['frost', 'orb', 'sky', 'field'],
+};
 const MAX_RELICS = 6;
 const RELIC_MAX_LEVEL = 5;
 

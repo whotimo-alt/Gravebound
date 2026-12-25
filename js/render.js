@@ -229,6 +229,7 @@ function render(now) {
   if (S) {
     drawGround();
     for (const c of S.chests) standing.push({ y: c.y + 14, draw: () => drawChest(c) });
+    for (const o of S.orbs) standing.push({ y: o.y + 6, draw: () => drawHeart(o) });
     for (const w of S.weapons) for (const f of w.flowers || []) standing.push({ y: f.y, draw: () => { const k = Math.min(1, f.life * 2); put(SPRITES.flower, f.x, f.y - 18 * k, 1, k, k); } });
     for (const e of S.enemies) if (Math.abs(e.x - cam.x) < view.w / 2 + 90 && Math.abs(e.y - cam.y) < view.h / 2 + 90) standing.push({ y: e.y + e.r, draw: () => drawEnemy(e) });
     standing.push({ y: S.hero.y + 18, draw: drawHero });
@@ -319,6 +320,16 @@ function drawEnemy(e) {
   put(SPRITES[e.type], e.x, e.y + hop, flip, 1, fly ? 1 + Math.sin(t * 3) * 0.25 : 1, e.flash > 0);
   ctx.globalAlpha = 1;
   if (S.time < e.slowUntil) { ctx.globalAlpha = 0.4; dot(ctx, e.x, e.y, e.r * 1.1, '#9fd8f0'); ctx.globalAlpha = 1; }
+}
+
+function drawHeart(o) {
+  const y = o.y - 8 + Math.sin(S.time * 4 + o.x) * 3;
+  shadow(o.x, o.y + 6, 9);
+  ctx.save(); ctx.translate(o.x, y);
+  ctx.fillStyle = '#ff4d63'; ctx.strokeStyle = '#2a0b10'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, 10);
+  ctx.bezierCurveTo(-16, -1, -9, -14, 0, -5); ctx.bezierCurveTo(9, -14, 16, -1, 0, 10);
+  ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
 function drawChest(c) {

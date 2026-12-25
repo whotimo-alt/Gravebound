@@ -107,8 +107,8 @@ function kill(e) {
   if (playing() === 'bolt' && e.cursed) {
     S.blasts.push({ x: e.x, y: e.y, r: 45 * (1 + 0.6 * bonus('wide')), t: 0, delay: 0.1, dmg: (10 + S.time / 20) * (1 + bonus('hex')), source: 'world', color: '#7fe0d0' });
   }
-  // Blood orbs: always from heavy enemies, rarely from the rest.
-  if (!e.boss && Math.random() < (e.heavy ? 1 : 0.008)) S.orbs.push({ x: e.x, y: e.y });
+  // Hearts: always from heavy enemies, rarely from the rest.
+  if (!e.boss && Math.random() < (e.heavy ? 1 : 0.015)) S.orbs.push({ x: e.x, y: e.y });
   if (e.boss) {
     S.bosses++;
     S.boss = null;
@@ -235,9 +235,7 @@ function updateChests() {
     c.gone = true;
     burst(c.x, c.y, 26, '#ffd36a');
     sound('chest');
-    // A chest never wastes a heal on someone who doesn't need it.
-    if (h.hp < maxHp() * 0.9 && Math.random() < CHEST.healChance) heal(maxHp() * CHEST.heals);
-    else S.pending.push('chest');
+    S.pending.push('chest');
   }
   S.chests = S.chests.filter(c => !c.gone);
 }
@@ -247,7 +245,7 @@ function updateHealing(dt) {
   const h = S.hero, pulse = Math.floor(S.time * 4) !== Math.floor((S.time - dt) * 4);
   const ring = (at, r, fill) => S.fx.push({ kind: 'ring', x: at.x, y: at.y, r, t: 0, life: 0.3, color: '#ff5c6c', fill });
   for (const o of S.orbs) {
-    if (dist2(o, h) < 30 ** 2) { o.gone = true; heal(12); } else if (pulse) ring(o, 9, true);
+    if (dist2(o, h) < 30 ** 2 && h.hp < maxHp()) { o.gone = true; heal(12); }
   }
   S.orbs = S.orbs.filter(o => !o.gone).slice(-20);
   if (!S.shrine && S.time >= S.shrineAt) {
@@ -330,7 +328,7 @@ function updateShots(dt) {
     area(p.x, p.y, p.r, e => {
       if (p.life <= 0 || p.hit.has(e)) return;
       p.hit.add(e);
-      damage(e, p.dmg, p.vx, p.vy, 70, p.kind);
+      damage(e, p.dmg, p.vx, p.vy, 70, p.source || p.kind);
       if (e.dead && p.rebirth > 0 && S.shots.length < 140)
         for (let i = 0; i < p.twins; i++) shoot({ ...p, x: e.x, y: e.y, a: rand(0, TAU), hit: new Set(), life: 1.4, target: null, rebirth: p.rebirth - 1 });
       if (p.pierce-- <= 0) p.life = 0;
@@ -363,7 +361,7 @@ function updateGroundEffects(dt) {
         if (d > 12) { e.x += (dx / d) * z.pull * dt; e.y += (dy / d) * z.pull * dt; }
       }
       if (!bite) return;
-      damage(e, z.dps * 0.3, 0, 0, 0, 'flask');
+      damage(e, z.dps * 0.3, 0, 0, 0, z.source || 'flask');
       if (e.dead) { z.r = Math.min(z.maxR, z.r + z.grow); z.life = Math.min(8, z.life + 0.12); }
     });
   }
@@ -525,6 +523,8 @@ function rollChoices() {
     else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight: 3.2 });
   }
   for (const id in RELICS) if (RELICS[id].hero === playing() && (S.relics[id] || 0) < 3) pool.push({ kind: 'relic', id, level: (S.relics[id] || 0) + 1, weight: 2 });
+  if (S.weapons.length < MAX_WEAPONS)
+    for (const id of HERO_WEAPONS[playing()]) if (!S.weapons.some(w => w.id === id)) pool.push({ kind: 'weapon', id, level: 1, weight: 2 });
   const slots = Object.keys(S.relics).filter(id => !RELICS[id].hero).length < MAX_RELICS;
   for (const id in RELICS) {
     if (RELICS[id].hero) continue;

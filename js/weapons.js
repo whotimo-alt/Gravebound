@@ -61,7 +61,7 @@ const WEAPONS = {
       const t = nearest(S.hero.x, S.hero.y, 520, 1)[0];
       if (!t) { w.t = 0.1; return; }
       const face = Math.atan2(t.y - S.hero.y, t.x - S.hero.x);
-      for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', a: face + (i - (s.n - 1) / 2) * 0.12, speed: 620, r: 8 * s.reach, dmg: s.dmg, life: 1, pierce: s.pierce });
+      for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', source: 'crossbow', a: face + (i - (s.n - 1) / 2) * 0.12, speed: 620, r: 8 * s.reach, dmg: s.dmg, life: 1, pierce: s.pierce });
       sound('throw');
     },
   },
@@ -211,7 +211,7 @@ const WEAPONS = {
       { len: 3.9, dmg: 32, note: 'Longer, sharper thread' },
       { loop: 280, dmg: 42, note: 'Loops cut far deeper' },
     ],
-    evo: { name: 'The Red Knot', text: 'Closing a loop strikes twice as hard and heals you.', dmg: 64, loop: 560, len: 4.8, heal: 4 },
+    evo: { name: 'The Red Knot', text: 'Closing a loop strikes twice as hard.', dmg: 64, loop: 560, len: 4.8 },
     update(S, w, s, dt) {
       const from = Math.max(S.time - s.len, w.cutFrom || 0);
       const pts = w.thread = S.trail.filter(p => p.t > from);
@@ -357,4 +357,40 @@ function weaponStats(S, w) {
   if (w.id === 'crossbow') s.n += 2 * bonus('split');
   if (w.id === 'storm') s.jumps += 3 * bonus('arc');
   return s;
+}
+
+// Extra weapons built from a few patterns. Each row: id, name, color, pattern, numbers, text.
+for (const [id, name, color, kind, b, text] of [
+  ['venom', 'Grave Venom', '#9ccf5a', 'zone', { n: 1, dmg: 16, cd: 2.2, r: 60 }, 'Throws pools of poison.'],
+  ['hexnova', 'Black Sabbath', '#b58cff', 'nova', { n: 1, dmg: 24, cd: 2.4, r: 105 }, 'A ring of curses bursts around you.'],
+  ['knives', 'Skinning Knives', '#dfe6ea', 'fan', { n: 3, dmg: 9, cd: 0.8, r: 7 }, 'A quick spread of knives.'],
+  ['rain', 'Arrow Rain', '#e3b85a', 'strike', { n: 3, dmg: 22, cd: 1.8, r: 42 }, 'Arrows fall on enemies nearby.'],
+  ['cleave', 'Oath Cleaver', '#f0f0f0', 'nova', { n: 1, dmg: 17, cd: 0.9, r: 78 }, 'A fast, short sweep.'],
+  ['quake', 'Shield Quake', '#c9a27a', 'nova', { n: 1, dmg: 34, cd: 3.2, r: 135 }, 'A slow slam that throws enemies back.'],
+  ['orb', 'Ball Lightning', '#8fd8ff', 'strike', { n: 1, dmg: 20, cd: 0.7, r: 36 }, 'Small, rapid thunderbolts.'],
+  ['sky', 'Wrath of Sky', '#fff08a', 'strike', { n: 2, dmg: 42, cd: 2.6, r: 66 }, 'Huge bolts strike at random.'],
+  ['field', 'Static Field', '#a9b8ff', 'nova', { n: 1, dmg: 8, cd: 0.5, r: 72 }, 'Crackling air burns what comes close.'],
+]) {
+  const up = (k, extra, note) => ({ dmg: Math.round(b.dmg * k), ...extra, note });
+  WEAPONS[id] = {
+    name, color, text, icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+    levels: [{ ...b, note: text }, up(1.3, {}, 'More damage'), up(1.3, { r: b.r * 1.2 }, 'Bigger'),
+      up(1.7, { cd: b.cd * 0.85 }, 'Stronger and faster'), up(2.1, { n: b.n + 1 }, '+1 and more damage')],
+    evo: { name: name + ' Ascended', text: 'Far stronger, bigger and faster.', dmg: b.dmg * 3, n: b.n + 2, r: b.r * 1.35, cd: b.cd * 0.75 },
+    update(S, w, s, dt) {
+      if (!ready(w, s, dt)) return;
+      const h = S.hero, r = s.r * s.reach, near = nearest(h.x, h.y, 380, 12);
+      if (!near.length) { w.t = 0.1; return; }
+      if (kind === 'nova') {
+        for (let i = 0; i < s.n; i++) S.blasts.push({ x: h.x, y: h.y, r: r * (1 + i * 0.3), t: 0, delay: 0.05 + i * 0.18, dmg: s.dmg, source: id, color });
+      } else if (kind === 'fan') {
+        const face = Math.atan2(near[0].y - h.y, near[0].x - h.x);
+        for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', source: id, a: face + (i - (s.n - 1) / 2) * 0.18, speed: 520, r: r, dmg: s.dmg, life: 0.7, pierce: 1 });
+      } else for (let i = 0; i < s.n; i++) {
+        const t = pick(near);
+        if (kind === 'zone') S.lobs.push({ x0: h.x, y0: h.y, x1: t.x, y1: t.y, t: 0, dur: 0.4 + i * 0.1, zone: { r, maxR: r, grow: 0, dps: s.dmg, life: 3, pull: 0, source: id } });
+        else S.blasts.push({ x: t.x, y: t.y, r, t: 0, delay: 0.15 + i * 0.07, dmg: s.dmg, source: id, color });
+      }
+    },
+  };
 }
