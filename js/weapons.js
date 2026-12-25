@@ -47,6 +47,25 @@ const WEAPONS = {
     onKill(S, w, s) { w.fed = Math.min(1, (w.fed || 0) + s.feast); },
   },
 
+  crossbow: {
+    name: 'Widow Crossbow', color: '#d9c27a', text: 'Heavy bolts that punch straight through a line of enemies.',
+    icon: '<path d="M4 8c5-6 11-6 16 0M12 3v18M9 18l3 3 3-3"/>',
+    levels: [
+      { n: 1, dmg: 17, cd: 0.9, pierce: 3, note: 'One piercing bolt' },
+      { dmg: 25, note: 'Heavier bolts' }, { n: 2, note: '+1 bolt' },
+      { cd: 0.75, pierce: 6, note: 'Faster, pierces further' }, { n: 3, dmg: 36, note: '+1 bolt' },
+    ],
+    evo: { name: 'Black Volley', text: 'Five bolts that pierce everything.', n: 5, dmg: 46, pierce: 99, cd: 0.65 },
+    update(S, w, s, dt) {
+      if (!ready(w, s, dt)) return;
+      const t = nearest(S.hero.x, S.hero.y, 520, 1)[0];
+      if (!t) { w.t = 0.1; return; }
+      const face = Math.atan2(t.y - S.hero.y, t.x - S.hero.x);
+      for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', a: face + (i - (s.n - 1) / 2) * 0.12, speed: 620, r: 8 * s.reach, dmg: s.dmg, life: 1, pierce: s.pierce });
+      sound('throw');
+    },
+  },
+
   bolt: {
     name: 'Restless Souls', color: '#7fe0d0', text: 'When a spirit kills, a new spirit rises from the corpse and hunts again.',
     icon: '<path d="M12 3a6 6 0 0 0-6 6v11l3-2 3 2 3-2 3 2V9a6 6 0 0 0-6-6z"/><path d="M10 9v1M14 9v1"/>',
@@ -134,6 +153,7 @@ const WEAPONS = {
       if (!ready(w, s, dt)) return;
       const targets = nearest(S.hero.x, S.hero.y, 360, 14);
       if (!targets.length) { w.t = 0.1; return; }
+      if (playing() === 'storm' && S.charge >= 4) { S.charge = 0; s.dmg *= bonus('over') ? 4 : 2.5; }
       for (let i = 0; i < s.n; i++) {
         let at = pick(targets), prev = null;
         const struck = new Set(), points = [{ x: S.hero.x, y: S.hero.y - 14 }];
@@ -333,5 +353,7 @@ function weaponStats(S, w) {
   if (s.rate) s.rate /= haste;
   if (s.need) s.need /= haste;
   s.reach = 1 + bonus('reach');
+  if (w.id === 'crossbow') s.n += 2 * bonus('split');
+  if (w.id === 'storm') s.jumps += 3 * bonus('arc');
   return s;
 }

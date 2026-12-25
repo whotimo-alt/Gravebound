@@ -12,6 +12,7 @@ const input = { x: 0, y: 0 };                  // movement direction, set by ui.
 function newRun(weaponId, stage = 0, blessings = {}) {
   S = {
     stage, blessings: { ...blessings },
+    orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
     pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
@@ -32,7 +33,8 @@ const stage = () => STAGES[S.stage];
 
 // Total bonus to a stat from this run's relics and permanent blessings.
 const bonus = id => (S.relics[id] ? S.relics[id] * RELICS[id].per : 0) + (S.blessings[id] ? S.blessings[id] * BLESSINGS[id].per : 0);
-const maxHp = () => HERO.hp + bonus('heart');
+const maxHp = () => HERO.hp + bonus('heart') + 40 * bonus('vigor');
+const playing = () => S.weapons[0].id;
 const moveSpeed = () => HERO.speed * (1 + bonus('boots'));
 
 function heal(amount) {
@@ -82,7 +84,10 @@ function shoot(o) {
 
 function damage(e, amount, kx, ky, knock, source) {
   if (e.dead) return;
-  const crit = source !== 'world' && Math.random() < bonus('crit');
+  if (playing() === 'crossbow' && source !== 'world' && dist2(e, S.hero) > 180 ** 2) amount *= 1.35 + 0.35 * bonus('long');
+  if (source === 'bolt') e.cursed = true;
+  if (source === 'storm' && bonus('stun') && !e.boss) { e.slow = 1; e.slowUntil = S.time + 0.6; }
+  const crit = source !== 'world' && Math.random() < bonus('crit') + 0.2 * bonus('eye');
   if (crit) amount *= 2.5;
   S.dealt[source] = (S.dealt[source] || 0) + Math.min(amount, e.hp);
   e.hp -= amount;
@@ -99,6 +104,12 @@ function kill(e) {
   e.dead = true;
   S.kills++;
   burst(e.x, e.y, e.boss ? 60 : 6, e.boss ? '#d9b36a' : '#8fa39a');
+  if (playing() === 'bolt' && e.cursed) {
+    S.blasts.push({ x: e.x, y: e.y, r: 45 * (1 + 0.6 * bonus('wide')), t: 0, delay: 0.1, dmg: (10 + S.time / 20) * (1 + bonus('hex')), source: 'world', color: '#7fe0d0' });
+    if (bonus('tithe') && Math.random() < 0.06) heal(2);
+  }
+  // Blood orbs: always from heavy enemies, rarely from the rest.
+  if (!e.boss && Math.random() < (e.heavy ? 1 : 0.008)) S.orbs.push({ x: e.x, y: e.y });
   if (e.boss) {
     S.bosses++;
     S.boss = null;
@@ -107,7 +118,7 @@ function kill(e) {
     if (e.final) return finish('won');
     // Boss reward: a free pick, a heal, and every soul on the ground flies to you.
     S.pending.push('boss');
-    heal(40);
+    heal((maxHp() - S.hero.hp) / 2);
     for (const g of S.gems) g.pulled = true;
   }
   const d = ENEMIES[e.type];
@@ -134,6 +145,12 @@ function hurtHero(amount) {
   const h = S.hero;
   if (S.time < h.safeUntil || S.over) return;
   h.safeUntil = S.time + HERO.hurtCooldown;
+  if (playing() === 'blades' && S.time >= S.guardAt) {
+    S.guardAt = S.time + (bonus('guard') ? 7 : 12);
+    S.fx.push({ kind: 'ring', x: h.x, y: h.y, r: 40, t: 0, life: 0.4, color: '#cfd8dc', fill: true });
+    if (bonus('retort')) S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: 50 + S.time / 6, source: 'world', color: '#cfd8dc' });
+    return;
+  }
   h.hp -= amount * (1 - Math.min(0.65, bonus('ward')));
   for (const w of S.weapons) if (w.fed) w.fed *= w.keep || 0;
   S.shake = Math.max(S.shake, 0.18);
@@ -227,6 +244,28 @@ function updateChests() {
   S.chests = S.chests.filter(c => !c.gone);
 }
 
+// ---------- Healing ----------
+function updateHealing(dt) {
+  const h = S.hero, pulse = Math.floor(S.time * 4) !== Math.floor((S.time - dt) * 4);
+  const ring = (at, r, fill) => S.fx.push({ kind: 'ring', x: at.x, y: at.y, r, t: 0, life: 0.3, color: '#ff5c6c', fill });
+  for (const o of S.orbs) {
+    if (dist2(o, h) < 30 ** 2) { o.gone = true; heal(12); } else if (pulse) ring(o, 9, true);
+  }
+  S.orbs = S.orbs.filter(o => !o.gone).slice(-20);
+  if (!S.shrine && S.time >= S.shrineAt) {
+    const a = rand(0, TAU);
+    S.shrine = { x: h.x + Math.cos(a) * 260, y: h.y + Math.sin(a) * 260, held: 0, until: S.time + 40 };
+    S.texts.push({ x: h.x, y: h.y - 60, v: 'A blood shrine appears', t: 0, color: '#ff8a94' });
+  }
+  const s = S.shrine;
+  if (!s) return;
+  const inside = dist2(s, h) < 70 ** 2;
+  s.held = inside ? s.held + dt : 0;
+  if (pulse) { ring(s, 70); if (s.held) ring(s, 70 * s.held / 3, true); }
+  if (s.held >= 3) heal(maxHp() * 0.35);
+  if (s.held >= 3 || S.time > s.until) { S.shrine = null; S.shrineAt = S.time + 100; }
+}
+
 // ---------- One frame ----------
 function step(dt) {
   if (!S || S.over || S.choices) return;
@@ -235,6 +274,7 @@ function step(dt) {
   updateHero(dt);
   updateSpawns(dt);
   updateChests();
+  updateHealing(dt);
   buildGrid();
   for (const w of S.weapons) WEAPONS[w.id].update(S, w, weaponStats(S, w), dt);
   updateShots(dt);
@@ -254,6 +294,7 @@ function updateHero(dt) {
     h.x += input.x * k * speed * dt;
     h.y += input.y * k * speed * dt;
     h.fx = input.x / len; h.fy = input.y / len;
+    S.charge += dt;
     if (Math.abs(input.x) > 0.1) h.flip = Math.sign(input.x);
   }
   h.hp = Math.min(maxHp(), h.hp + (HERO.regen + bonus('regen')) * dt);
@@ -487,9 +528,11 @@ function rollChoices() {
     else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight: 3.2 });
   }
   if (S.weapons.length < MAX_WEAPONS)
-    for (const id in WEAPONS) if (!S.weapons.some(w => w.id === id)) pool.push({ kind: 'weapon', id, level: 1, weight: 0.8 });
+    for (const id in WEAPONS) if (!HEROES[id] && !S.weapons.some(w => w.id === id)) pool.push({ kind: 'weapon', id, level: 1, weight: 0.8 });
+  for (const id in RELICS) if (RELICS[id].hero === playing() && !S.relics[id]) pool.push({ kind: 'relic', id, level: 1, weight: 1.3 });
   const slots = Object.keys(S.relics).length < MAX_RELICS;
   for (const id in RELICS) {
+    if (RELICS[id].hero) continue;
     const level = S.relics[id] || 0;
     if (level < RELIC_MAX_LEVEL && (level || slots)) pool.push({ kind: 'relic', id, level: level + 1, weight: level ? 1.2 : 0.55 });
   }

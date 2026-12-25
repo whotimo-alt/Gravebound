@@ -61,9 +61,9 @@ function showWeapons(i) {
   stageChosen = backdrop = i;
   showPanel(`
     <h1 class="small">${STAGES[i].name}</h1>
-    <h2>Choose your first weapon</h2>
-    <div class="starters">${Object.entries(WEAPONS).map(([id, w]) => `
-      <button data-start="${id}">${icon(w, 34)}<strong>${w.name}</strong><span>${w.text}</span></button>`).join('')}</div>
+    <h2>Choose your character</h2>
+    <div class="starters">${Object.entries(HEROES).map(([id, [name, passive]]) => `
+      <button data-start="${id}">${icon(WEAPONS[id], 34)}<strong>${name}</strong><span>${WEAPONS[id].name}. ${passive}</span></button>`).join('')}</div>
     <p class="hint">${touch ? 'Drag anywhere to move.' : 'Move with WASD, arrow keys, or by dragging. Esc pauses, M mutes.'}</p>
     <div class="actions"><button data-act="map">Back</button></div>`, 'title');
 }

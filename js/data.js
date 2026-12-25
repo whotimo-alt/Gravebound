@@ -7,7 +7,27 @@ const RELIC_MAX_LEVEL = 5;
 const HERO = { hp: 100, speed: 165, radius: 13, magnet: 110, hurtCooldown: 0.5, regen: 0.3 };
 
 // Relics are found during a run and lost after it. `per` is the gain per level.
+// Each character is named by their starting weapon.
+const HEROES = {
+  bolt: ['Witch', 'Cursed enemies burst when they die.'],
+  crossbow: ['Hunter', 'Deals more damage to distant enemies.'],
+  blades: ['Fallen Knight', 'Blocks a hit every 12 seconds.'],
+  storm: ['Stormcaller', 'Moving charges your next lightning strike.'],
+};
+
 const RELICS = {
+  hex: { hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  wide: { hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  tithe: { hero: 'bolt', name: 'Soul Tithe', per: 1, text: 'Curse bursts sometimes heal you', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  eye: { hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  long: { hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  split: { hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  guard: { hero: 'blades', name: 'Quick Guard', per: 1, text: 'Your block returns much faster', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  retort: { hero: 'blades', name: 'Retort', per: 1, text: 'A block blasts nearby enemies', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  vigor: { hero: 'blades', name: 'Oathbound', per: 1, text: '+40 max health', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  over: { hero: 'storm', name: 'Overcharge', per: 1, text: 'Charged strikes hit far harder', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  arc: { hero: 'storm', name: 'Long Arc', per: 1, text: 'Lightning jumps 3 more times', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  stun: { hero: 'storm', name: 'Thunderclap', per: 1, text: 'Lightning briefly stuns', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   heart: { name: "Saint's Heart", per: 25, text: '+25 max health, and heal that much now', color: '#e08a9a',
     icon: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>' },
   boots: { name: "Pilgrim's Boots", per: 0.1, text: '+10% move speed', color: '#7fae8b',
