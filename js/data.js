@@ -1,6 +1,11 @@
 // Tuning numbers for everything except weapons. Change these to rebalance the game.
 
 const MAX_WEAPONS = 3;
+// A stage is a walled path of areas, walked from left to right.
+const PATH = { area: 900, areas: 6, half: 430, start: -220, dark: 20 };
+PATH.end = PATH.area * PATH.areas;
+const areaAt = x => Math.max(0, Math.min(PATH.areas - 1, Math.floor(x / PATH.area)));
+const inside = p => p.x > PATH.start && p.x < PATH.end && Math.abs(p.y) < PATH.half;
 // The extra weapons only this character can find. A run holds two of them.
 const HERO_WEAPONS = {
   bolt: ['flask', 'bloom', 'venom', 'hexnova'],

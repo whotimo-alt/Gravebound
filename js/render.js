@@ -345,7 +345,27 @@ function drawHero() {
   put(SPRITES.hero, h.x, h.y - (h.moving ? Math.abs(Math.sin(S.time * 11)) * 3 : 0), h.flip, 1, 1, hurt);
 }
 
+function drawPath() {
+  const far = 2000, top = -PATH.half - 16, bottom = PATH.half + 16;
+  ctx.fillStyle = '#06080a';
+  ctx.fillRect(PATH.start - far, top - far, PATH.end - PATH.start + far * 2, far);
+  ctx.fillRect(PATH.start - far, bottom, PATH.end - PATH.start + far * 2, far);
+  ctx.fillRect(PATH.start - far, top, far - 16, bottom - top);
+  ctx.fillRect(PATH.end + 16, top, far, bottom - top);
+  ctx.strokeStyle = '#6b5a45'; ctx.lineWidth = 8;
+  ctx.strokeRect(PATH.start - 16, top, PATH.end - PATH.start + 32, bottom - top);
+  ctx.strokeStyle = 'rgba(217,179,106,.4)'; ctx.lineWidth = 4; ctx.setLineDash([18, 22]);
+  ctx.beginPath();
+  for (let i = 1; i < PATH.areas; i++) { ctx.moveTo(i * PATH.area, top); ctx.lineTo(i * PATH.area, bottom); }
+  ctx.stroke(); ctx.setLineDash([]);
+  if (S.dark > PATH.start) {
+    ctx.fillStyle = 'rgba(70,10,60,.75)'; ctx.fillRect(PATH.start, top, S.dark - PATH.start, bottom - top);
+    ctx.fillStyle = '#d0508c'; ctx.fillRect(S.dark - 4, top, 8, bottom - top);
+  }
+}
+
 function drawAir() {
+  drawPath();
   for (const w of S.weapons) for (const p of w.parts || []) {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(p.size / 15, p.size / 15);
     shape(ctx, w.evolved ? '#d9b9ff' : '#d5dfe3', [[-15, -3], [6, -6, 19, 3], [4, 6, -15, 4]], '#26313a');

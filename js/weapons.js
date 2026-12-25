@@ -51,11 +51,11 @@ const WEAPONS = {
     name: 'Widow Crossbow', color: '#d9c27a', text: 'Heavy bolts that punch straight through a line of enemies.',
     icon: '<path d="M4 8c5-6 11-6 16 0M12 3v18M9 18l3 3 3-3"/>',
     levels: [
-      { n: 1, dmg: 17, cd: 0.9, pierce: 3, note: 'One piercing bolt' },
-      { dmg: 25, note: 'Heavier bolts' }, { n: 2, note: '+1 bolt' },
-      { cd: 0.75, pierce: 6, note: 'Faster, pierces further' }, { n: 3, dmg: 36, note: '+1 bolt' },
+      { n: 1, dmg: 15, cd: 1.05, pierce: 2, note: 'One piercing bolt' },
+      { dmg: 22, note: 'Heavier bolts' }, { n: 2, note: '+1 bolt' },
+      { cd: 1, pierce: 4, note: 'Faster, pierces further' }, { n: 3, dmg: 32, note: '+1 bolt' },
     ],
-    evo: { name: 'Black Volley', text: 'Five bolts that pierce everything.', n: 5, dmg: 46, pierce: 99, cd: 0.65 },
+    evo: { name: 'Black Volley', text: 'Five bolts that pierce everything.', n: 5, dmg: 34, pierce: 99, cd: 0.85 },
     update(S, w, s, dt) {
       if (!ready(w, s, dt)) return;
       const t = nearest(S.hero.x, S.hero.y, 520, 1)[0];

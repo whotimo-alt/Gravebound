@@ -12,6 +12,7 @@ const input = { x: 0, y: 0 };                  // movement direction, set by ui.
 function newRun(weaponId, stage = 0, blessings = {}) {
   S = {
     stage, blessings: { ...blessings },
+    area: 0, dark: -650,
     orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
     pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
@@ -84,7 +85,7 @@ function shoot(o) {
 
 function damage(e, amount, kx, ky, knock, source) {
   if (e.dead) return;
-  if (playing() === 'crossbow' && source !== 'world' && dist2(e, S.hero) > 180 ** 2) amount *= 1.35 + 0.35 * bonus('long');
+  if (playing() === 'crossbow' && source !== 'world' && dist2(e, S.hero) > 180 ** 2) amount *= 1.15 + 0.15 * bonus('long');
   if (source === 'bolt') e.cursed = true;
   if (source === 'storm' && bonus('stun') && !e.boss) { e.slow = 1; e.slowUntil = S.time + 0.3 + 0.3 * bonus('stun'); }
   const crit = source !== 'world' && Math.random() < bonus('crit') + 0.2 * bonus('eye');
@@ -172,15 +173,35 @@ function finish(result) {
 
 // ---------- Spawning ----------
 function edgePoint() {
-  const a = rand(0, TAU), r = Math.hypot(view.w, view.h) / 2 + 40;
-  return { x: S.hero.x + Math.cos(a) * r, y: S.hero.y + Math.sin(a) * r };
+  const r = Math.hypot(view.w, view.h) / 2 + 40;
+  let p;
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() < 0.65 ? rand(-1, 1) : rand(0, TAU);
+    p = { x: S.hero.x + Math.cos(a) * r, y: S.hero.y + Math.sin(a) * r };
+    if (inside(p)) return p;
+  }
+  return fence(p);
+}
+const fence = p => Object.assign(p, { x: Math.max(PATH.start, Math.min(PATH.end, p.x)), y: Math.max(-PATH.half, Math.min(PATH.half, p.y)) });
+
+// The path: new areas bring a warning and sometimes a chest, and the dark follows behind.
+function updatePath(dt) {
+  const h = S.hero, here = areaAt(h.x);
+  if (here > S.area) {
+    S.area = here;
+    S.texts.push({ x: h.x, y: h.y - 70, v: `Area ${here + 1} of ${PATH.areas}: the dead grow stronger`, t: 0, color: '#ffd36a' });
+    if (here % 2) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-300, 300), born: S.time }));
+  }
+  if (S.time > 8 && !S.boss) S.dark = Math.min(PATH.end - 900, S.dark + PATH.dark * dt);
+  S.dark = Math.max(S.dark, Math.min(PATH.end - 900, h.x - 800));
+  if (h.x < S.dark) hurtHero(14);
 }
 
 function spawn(type, at = edgePoint()) {
   if (S.enemies.length >= MAX_ENEMIES) return;
-  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * enemyHpScale(m) * stage().power;
+  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * enemyHpScale(m) * stage().power * (1 + 0.45 * areaAt(at.x));
   S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * rand(0.88, 1.12),
-    dmg: d.dmg * enemyDmgScale(m) * (1 + S.stage * 0.22), xp: d.xp, heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
+    dmg: d.dmg * enemyDmgScale(m) * (1 + S.stage * 0.22) * (1 + 0.2 * areaAt(at.x)), xp: d.xp, heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
     wobble: rand(0, TAU), actAt: S.time + rand(1.5, 3.5) });
 }
 
@@ -194,10 +215,10 @@ function spawnBoss(def) {
 
 function updateSpawns(dt) {
   const st = stage();
-  if (S.nextBoss < st.bosses.length && S.time >= st.bosses[S.nextBoss].at && !S.boss) spawnBoss(st.bosses[S.nextBoss++]);
+  if (S.nextBoss < st.bosses.length && S.area >= Math.ceil((S.nextBoss + 1) * PATH.areas / st.bosses.length) - 1 && !S.boss) spawnBoss(st.bosses[S.nextBoss++]);
 
   // Spawns ease off during boss fights so the boss stays readable.
-  S.spawnDebt += spawnPerSecond(S.time / 60) * (1 + S.stage * 0.1) * (S.boss ? 0.55 : 1) * dt;
+  S.spawnDebt += spawnPerSecond(S.time / 60) * (1 + S.stage * 0.1) * (S.boss ? 0.55 : 1 + S.area * 0.15) * dt;
   const foes = st.foes.filter(f => S.time >= f[1]);
   const total = foes.reduce((sum, f) => sum + f[2], 0);
   while (S.spawnDebt >= 1) {
@@ -222,15 +243,7 @@ function updateSpawns(dt) {
 // ---------- Chests ----------
 function updateChests() {
   const h = S.hero;
-  if (S.time >= S.nextChest) {
-    S.nextChest = S.time + rand(...CHEST.every);
-    if (S.chests.length < CHEST.most) {
-      const a = rand(0, TAU), d = rand(320, 720);
-      S.chests.push({ x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, born: S.time });
-    }
-  }
   for (const c of S.chests) {
-    if (dist2(c, h) > 2200 ** 2) c.gone = true;
     if (dist2(c, h) > 32 ** 2) continue;
     c.gone = true;
     burst(c.x, c.y, 26, '#ffd36a');
@@ -250,7 +263,7 @@ function updateHealing(dt) {
   S.orbs = S.orbs.filter(o => !o.gone).slice(-20);
   if (!S.shrine && S.time >= S.shrineAt) {
     const a = rand(0, TAU);
-    S.shrine = { x: h.x + Math.cos(a) * 260, y: h.y + Math.sin(a) * 260, held: 0, until: S.time + 40 };
+    S.shrine = fence({ x: h.x + Math.cos(a) * 260, y: h.y + Math.sin(a) * 260, held: 0, until: S.time + 40 });
     S.texts.push({ x: h.x, y: h.y - 60, v: 'A blood shrine appears', t: 0, color: '#ff8a94' });
   }
   const s = S.shrine;
@@ -270,6 +283,7 @@ function step(dt) {
   updateHero(dt);
   updateSpawns(dt);
   updateChests();
+  updatePath(dt);
   updateHealing(dt);
   buildGrid();
   for (const w of S.weapons) WEAPONS[w.id].update(S, w, weaponStats(S, w), dt);
@@ -289,6 +303,7 @@ function updateHero(dt) {
     const k = Math.min(1, len) / len, speed = moveSpeed();
     h.x += input.x * k * speed * dt;
     h.y += input.y * k * speed * dt;
+    fence(h);
     h.fx = input.x / len; h.fy = input.y / len;
     S.charge += dt;
     if (Math.abs(input.x) > 0.1) h.flip = Math.sign(input.x);
