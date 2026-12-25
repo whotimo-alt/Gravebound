@@ -54,7 +54,7 @@ function showMap() {
         <strong>${s.name}</strong><em>${beaten ? 'Cleared' : open ? 'Enter' : 'Locked'}</em>
         <span>${open ? s.text : `Beat ${STAGES[i - 1].name} to open the way.`}</span></button></li>`;
     }).join('')}</ol>
-    <div class="actions"><button data-act="shop">Blessings</button>${fullButton()}${coins(save.coins)}</div>${homeHint()}`, 'title');
+    <div class="actions"><button data-act="shop">Blessings</button><button data-act="reset">Reset progress</button>${fullButton()}${coins(save.coins)}</div>${homeHint()}`, 'title');
 }
 
 function showWeapons(i) {
@@ -167,6 +167,11 @@ const ACTIONS = {
   sound() { muted = !muted; showPause(); },
   full: toggleFull,
   map: showMap,
+  reset() {
+    if (!confirm('Erase all cleared stages, coins and blessings on this device?')) return;
+    try { localStorage.removeItem(SAVE_KEY); } catch {}
+    location.reload();
+  },
   shop() { S = null; $('hud').hidden = true; showShop(); },
   next() { showWeapons(S.stage + 1); S = null; $('hud').hidden = true; },
   again() { stageChosen = S.stage; start(S.weapons[0].id); },
