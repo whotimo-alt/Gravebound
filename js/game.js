@@ -127,7 +127,7 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  gainXp((S.level >= S.startLevel + LEVEL_PACE.start + LEVEL_PACE.perArea * (e.area ?? 5) ? e.xp * LEVEL_PACE.after : e.xp) * (1 + bonus('skull')));
+  gainXp((S.level >= S.startLevel + LEVEL_PACE.start[S.act] + LEVEL_PACE.perArea * (e.area ?? 5) ? e.xp * LEVEL_PACE.after : e.xp) * (1 + bonus('skull')));
 }
 
 function dropSoul(x, y, value) {

@@ -138,7 +138,8 @@ const STAGES = [
 // Health stops growing after five minutes, so a slow act can still be won.
 const enemyHpScale = m => { m = Math.min(m, 5); return 1 + m * 0.5 + m * m * 0.24; };
 const enemyDmgScale = m => 1 + m * 0.15;
-const spawnPerSecond = m => 2.1 + m * 1.7 + m * m * 0.15;
+// The first minute has extra enemies, so an act never opens on an empty field.
+const spawnPerSecond = m => 2.1 + Math.max(0, 1 - m) * 0.9 + m * 1.7 + m * m * 0.15;
 const MAX_ENEMIES = 320;
 
 
@@ -149,9 +150,11 @@ const CHEST = { first: 20, every: [28, 42], most: 3, healChance: 0.4, heals: 0.4
 const coinsFor = run => Math.round(run.kills / 14 + run.bosses * 12 + (run.over === 'won' ? 35 + run.stage * 20 : 0));
 
 // Souls needed for the next level.
-function xpNeeded(level) { return 16 + level * 12; }
+// The first six levels are cheaper, so a run gets going quickly.
+function xpNeeded(level) { return level < 7 ? 6 + level * 9 : 16 + level * 12; }
 // Past this many levels in an area, its enemies give less, so standing still never beats moving on.
-const LEVEL_PACE = { start: 4, perArea: 1, after: 0.12 };
+// start is per act: act 1 has more room, because every level there is still a big step.
+const LEVEL_PACE = { start: [6, 4, 4], perArea: 1, after: 0.12 };
 
 // Three builds for each character's weapon: name, description, its three chest upgrades.
 const BUILDS = {
