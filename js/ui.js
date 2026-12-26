@@ -130,6 +130,10 @@ function card(c, i) {
     const [name, text] = BUILDS[S.weapons[0].id][c.id];
     return `<button data-pick="${i}" class="c-hero">${icon(WEAPONS[S.weapons[0].id], 42)}<em>Choose your build</em><strong>${name}</strong><span>${text}</span></button>`;
   }
+  if (c.kind === 'extraBuild') {
+    const [name, range, text] = EXTRA_BUILDS[c.weapon][c.id];
+    return `<button data-pick="${i}" class="c-extra">${icon(WEAPONS[c.weapon], 42)}<em>${range} range</em><strong>${name}</strong><span>${text}</span></button>`;
+  }
   if (c.kind === 'relic') {
     const r = RELICS[c.id];
     return `<button data-pick="${i}" class="${r.hero ? 'c-hero' : 'c-relic'}">${icon(r, 42)}<em>${r.hero ? r.label : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, r.hero ? r.max || 3 : RELIC_MAX_LEVEL)}</button>`;
@@ -142,11 +146,11 @@ function card(c, i) {
 
 function showChoices() {
   const evolving = S.choices.some(c => c.kind === 'evolve');
-  const title = { level: `Level ${S.level}`, chest: 'You open the chest', boss: 'Spoils of the fallen', head: 'A gift before you go' }[S.choiceFrom];
+  const title = { extra: S.act ? `Act ${S.act + 1}: choose another weapon` : 'Choose an extra weapon', extraBuild: `Choose a build for ${WEAPONS[S.weapons.at(-1).id].name}`, level: `Level ${S.level}`, chest: 'You open the chest', boss: 'Spoils of the fallen', head: 'A gift before you go' }[S.choiceFrom];
   sound(evolving ? 'evolve' : 'level');
   showPanel(`<h2>${title}${evolving ? ': a weapon can evolve' : ''}</h2>
     <div class="cards">${S.choices.map(card).join('')}</div>
-    ${S.rerolls > 0 ? `<div class="actions"><button data-act="reroll">Swap cards (${S.rerolls} left)</button></div>` : ''}
+    ${S.rerolls > 0 && S.choiceFrom !== 'extraBuild' ? `<div class="actions"><button data-act="reroll">Swap cards (${S.rerolls} left)</button></div>` : ''}
     ${touch ? '' : `<p class="hint">Click a card, or press ${S.choices.length > 1 ? `1 to ${S.choices.length}` : '1'}.</p>`}`, 'choices');
 }
 
@@ -156,7 +160,9 @@ function showPause() {
   const stats = [['Health', `${Math.ceil(S.hero.hp)} of ${maxHp()}`], ['Move speed', pct(1 + bonus('boots'))], ['Damage', pct(1 + bonus('might'))],
     ['Weapon speed', pct(1 + bonus('haste'))], ['Weapon size', pct(1 + bonus('reach'))], ['Damage taken', pct(1 - Math.min(0.65, bonus('ward')))],
     ['Critical chance', pct(bonus('crit'))]];
-  showPanel(`<h2>Paused</h2><dl class="stats">${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+  const carried = S.weapons.map((w, i) => (i ? w.build && EXTRA_BUILDS[w.id][w.build][0] : S.build && BUILDS[w.id][S.build][0])
+    ? `<li>${icon(WEAPONS[w.id], 22)} ${WEAPONS[w.id].name}: ${i ? EXTRA_BUILDS[w.id][w.build][0] : BUILDS[w.id][S.build][0]}</li>` : `<li>${icon(WEAPONS[w.id], 22)} ${WEAPONS[w.id].name}</li>`).join('');
+  showPanel(`<h2>Paused</h2><ul class="carried">${carried}</ul><dl class="stats">${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <div class="actions"><button data-act="resume" class="main">Resume</button><button data-act="sound">Sound: ${muted ? 'off' : 'on'}</button>${fullButton()}<button data-act="quit">End run</button></div>`, 'pause');
 }
 

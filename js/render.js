@@ -253,12 +253,13 @@ function drawGround() {
     ctx.globalAlpha = fade;
     const g = ctx.createRadialGradient(z.x, z.y, 0, z.x, z.y, z.r);
     if (z.pull) { g.addColorStop(0, '#12060a'); g.addColorStop(0.4, '#5a1710'); g.addColorStop(0.8, 'rgba(240,110,40,.75)'); }
+    else if (z.color) { g.addColorStop(0, z.color + (z.cling ? '55' : 'aa')); g.addColorStop(0.7, z.color + (z.cling ? '44' : '66')); }
     else { g.addColorStop(0, 'rgba(255,190,90,.8)'); g.addColorStop(0.6, 'rgba(230,100,40,.55)'); }
-    g.addColorStop(1, 'rgba(120,30,20,0)');
+    g.addColorStop(1, z.color ? z.color + '00' : 'rgba(120,30,20,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.fill();
     for (let i = 0; i < 9; i++) {
       const p = (S.time * 1.3 + i * 0.37 + z.seed) % 1, a = i * 2.4 + z.seed, d = z.r * 0.75 * hash(i, 3);
-      dot(ctx, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d - p * 26, 4 * (1 - p), '#ffd27a');
+      dot(ctx, z.x + Math.cos(a) * d, z.y + Math.sin(a) * d - p * 26, 4 * (1 - p), z.color || '#ffd27a');
     }
     ctx.globalAlpha = 1;
   }
@@ -408,13 +409,14 @@ function drawAir() {
   for (const p of S.shots) {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
     if (p.kind === 'spear') { const k = p.r / 12; ctx.scale(k, k); shape(ctx, '#efe5cb', [[-22, -2], [8, -3], [8, -7], [26, 0], [8, 7], [8, 3], [-22, 2]], '#3c352a'); }
-    else if (p.kind === 'bloom') shape(ctx, '#dcea96', [[-9, -2.5], [10, 0], [-9, 2.5]], '#3d4a20');
+    else if (p.kind === 'bloom') shape(ctx, p.color || '#dcea96', [[-9, -2.5], [10, 0], [-9, 2.5]], '#3d4a20');
+    else if (p.kind === 'wave') { ctx.globalAlpha = Math.min(0.85, p.life * 4); ctx.strokeStyle = p.color; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(-p.r * 0.6, 0, p.r, -1.1, 1.1); ctx.stroke(); ctx.globalAlpha = 1; }
     else { shape(ctx, 'rgba(127,224,208,.35)', [[4, -7], [-12, -5, -26, 0], [-12, 5, 4, 7]], null); dot(ctx, 0, 0, 7, '#7fe0d0'); dot(ctx, 1, 0, 4, '#eafffa'); }
     ctx.restore();
   }
   for (const l of S.lobs) {
     const p = l.t / l.dur, x = l.x0 + (l.x1 - l.x0) * p, y = l.y0 + (l.y1 - l.y0) * p - Math.sin(p * Math.PI) * 70;
-    dot(ctx, x, y, 7, '#5a2a18'); dot(ctx, x, y, 4.5, '#ffb357');
+    dot(ctx, x, y, 7, '#5a2a18'); dot(ctx, x, y, 4.5, l.zone.color || '#ffb357');
   }
   for (const f of S.fx) {
     const k = f.t / f.life;

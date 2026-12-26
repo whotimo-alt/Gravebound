@@ -16,7 +16,7 @@ function newRun(weaponId, stage = 0, blessings = {}) {
     gate: false, orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
     build: null, act: 0, asc: 0, startLevel: 1, actDone: false,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
-    pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
+    pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'extra', 'extraBuild', 'level', 'chest', 'boss' or 'head'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
     weapons: [{ id: weaponId, level: 1, evolved: false, t: 0.3 }],
     relics: {}, dealt: {}, trail: [], trailAt: 0,
@@ -26,6 +26,7 @@ function newRun(weaponId, stage = 0, blessings = {}) {
   S.hero.hp = maxHp();
   S.rerolls = bonus('reroll');
   S.revives = bonus('dawn');
+  S.pending.push('extra');
   for (let i = 0; i < bonus('head'); i++) S.pending.push('head');
   grid.clear();
   return S;
@@ -127,7 +128,7 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  gainXp((S.level >= S.startLevel + 2 + (e.area ?? 5) ? e.xp * 0.05 : e.xp) * (1 + bonus('skull')));
+  gainXp((S.level >= S.startLevel + LEVEL_PACE.start + LEVEL_PACE.perArea * (e.area ?? 5) ? e.xp * LEVEL_PACE.after : e.xp) * (1 + bonus('skull')));
 }
 
 function dropSoul(x, y, value) {
@@ -198,14 +199,14 @@ function updatePath(dt) {
 
 function spawn(type, at = edgePoint()) {
   if (S.enemies.length >= MAX_ENEMIES) return;
-  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * (1 + S.act) * (S.asc >= 4 ? 1.25 : 1) * enemyHpScale(m) * stage().power * 1.6 ** areaAt(at.x);
+  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * ACT_FOES.hp[S.act] * (S.asc >= 4 ? 1.25 : 1) * enemyHpScale(m) * stage().power * ACT_FOES.hpPerArea[S.act] ** areaAt(at.x);
   S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * (S.asc >= 4 ? 1.1 : 1) * rand(0.88, 1.12) * (1 + 0.07 * areaAt(at.x)),
-    dmg: d.dmg * (1 + S.act * 0.3) * (S.asc >= 4 ? 1.15 : 1) * enemyDmgScale(m) * (1 + S.stage * 0.22) * 1.35 ** areaAt(at.x), xp: d.xp * 0.7 * (1 + 0.8 * areaAt(at.x)), area: areaAt(at.x), heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
+    dmg: d.dmg * ACT_FOES.dmg[S.act] * (S.asc >= 4 ? 1.15 : 1) * enemyDmgScale(m) * (1 + S.stage * 0.22) * ACT_FOES.dmgPerArea[S.act] ** areaAt(at.x), xp: d.xp * 0.7 * (1 + 0.8 * areaAt(at.x)), area: areaAt(at.x), heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
     wobble: rand(0, TAU), actAt: S.time + rand(1.5, 3.5) });
 }
 
 function spawnBoss(def) {
-  const e = { type: 'boss', boss: true, ...def, ...edgePoint(), maxHp: def.hp, final: !!def.final, xp: 25, heavy: true,
+  const e = { type: 'boss', boss: true, ...def, ...edgePoint(), hp: def.hp * ACT_FOES.bossHp[S.act], maxHp: def.hp * ACT_FOES.bossHp[S.act], final: !!def.final, xp: 25, heavy: true,
     kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0, wobble: 0, state: 'chase', stateUntil: S.time + 3.5, turn: 0 };
   S.enemies.push(e);
   S.boss = e;
@@ -292,8 +293,8 @@ function nextAct() {
   const o = S, act = o.act + 1;
   newRun(o.weapons[0].id, ACTS[act], o.blessings);
   Object.assign(S, { act, asc: o.asc, build: o.build, level: o.level, startLevel: o.level, xp: o.xp, kills: o.kills, bosses: o.bosses,
-    relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: ['boss'],
-    weapons: o.weapons.map(w => ({ id: w.id, level: w.level, evolved: w.evolved, t: 0.3 })) });
+    relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: ['extra', 'boss'],
+    weapons: o.weapons.map(w => ({ id: w.id, level: w.level, evolved: w.evolved, build: w.build, t: 0.3 })) });
   S.hero.hp = maxHp();
   S.texts.push({ x: 0, y: -70, v: `Act ${act + 1}: ${stage().name}`, t: 0, color: '#ffd36a' });
 }
@@ -336,7 +337,7 @@ function updateHero(dt) {
   if (S.time >= S.trailAt) {
     S.trailAt = S.time + 0.05;
     S.trail.push({ x: h.x, y: h.y, t: S.time, flip: h.flip });
-    if (S.trail.length > 110) S.trail.shift();
+    if (S.trail.length > 190) S.trail.shift();
   }
 }
 
@@ -377,7 +378,7 @@ function updateShots(dt) {
 
   for (const l of S.lobs) {
     l.t += dt;
-    if (l.t >= l.dur) { S.zones.push({ x: l.x1, y: l.y1, t: 0, tick: 0, seed: rand(0, 99), ...l.zone }); burst(l.x1, l.y1, 8, '#f08a3c'); }
+    if (l.t >= l.dur) { S.zones.push({ x: l.x1, y: l.y1, t: 0, tick: 0, seed: rand(0, 99), ...l.zone }); if (l.boom) S.blasts.push({ x: l.x1, y: l.y1, r: l.zone.r * 1.25, t: 0, delay: 0.02, dmg: l.boom, source: l.zone.source || 'flask', color: '#f08a3c' }); burst(l.x1, l.y1, 8, '#f08a3c'); }
   }
   S.lobs = S.lobs.filter(l => l.t < l.dur);
 
@@ -391,6 +392,7 @@ function updateShots(dt) {
 function updateGroundEffects(dt) {
   for (const z of S.zones) {
     z.t += dt; z.tick -= dt;
+    if (z.cling) { z.x = S.hero.x; z.y = S.hero.y; }
     const bite = z.tick <= 0;
     if (bite) z.tick += 0.3;
     if (!bite && !z.pull) continue;
@@ -422,7 +424,10 @@ function updateGroundEffects(dt) {
   for (const b of S.blasts) { b.t += dt; if (b.t >= b.delay) due.push(b); }
   S.blasts = S.blasts.filter(b => b.t < b.delay);
   for (const b of due) {
-    if (b.dmg) area(b.x, b.y, b.r, e => damage(e, b.dmg, e.x - b.x, e.y - b.y, 60, b.source));
+    if (b.dmg) area(b.x, b.y, b.r, e => {
+      if (b.stun && !e.boss) { e.slow = 1; e.slowUntil = S.time + b.stun; }
+      damage(e, b.dmg, e.x - b.x, e.y - b.y, 60, b.source);
+    });
     if (b.hurts && dist2(b, S.hero) < (b.r + 6) ** 2) hurtHero(b.hurts);
     S.fx.push({ kind: 'ring', x: b.x, y: b.y, r: b.r, t: 0, life: 0.28, color: b.color, fill: true });
     if (b.hurts) { burst(b.x, b.y, 8, b.color); sound('boom'); }
@@ -578,7 +583,15 @@ function rollChoices() {
     else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight });
   };
   const extra = (id, weight = 1) => { const level = S.relics[id] || 0; if (level < RELICS[id].max) pool.push({ kind: 'relic', id, level: level + 1, weight }); };
-  if (from === 'boss') relics();
+  if (from === 'extra') {
+    const free = ids => ids.filter(id => !S.weapons.some(w => w.id === id));
+    const offer = free(HERO_WEAPONS[playing()]), others = free(Object.values(HERO_WEAPONS).flat()).filter(id => !offer.includes(id));
+    while (offer.length < 3) offer.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
+    for (const id of offer) pool.push({ kind: 'weapon', id, level: 1, weight: 1 });
+  } else if (from === 'extraBuild') {
+    const w = S.weapons.at(-1);
+    return Object.keys(EXTRA_BUILDS[w.id]).map(id => ({ kind: 'extraBuild', id, weapon: w.id }));
+  } else if (from === 'boss') relics();
   else if (from === 'chest') {
     const builds = BUILDS[playing()];
     if (!S.build) for (const id in builds) pool.push({ kind: 'build', id, weight: 1 });
@@ -588,7 +601,7 @@ function rollChoices() {
       tracks.forEach(id => { if (!RELICS[id].max) RELICS[id].max = 3; extra(id); });
     }
   } else {
-    weapon(S.weapons[0], 3);
+    for (const w of S.weapons) weapon(w, 3);
     ['lpow', 'lspd', 'lsize'].forEach(id => extra(id));
   }
   if (!out.length && !pool.length) relics();
@@ -602,7 +615,7 @@ function rollChoices() {
 }
 
 function reroll() {
-  if (!S.choices || S.rerolls <= 0) return false;
+  if (!S.choices || S.rerolls <= 0 || S.choiceFrom === 'extraBuild') return false;
   S.rerolls--;
   S.choices = rollChoices();
   return true;
@@ -612,6 +625,7 @@ function choose(c) {
   S.choices = null;
   if (c.kind === 'heal') heal(30);
   else if (c.kind === 'build') S.build = c.id;
+  else if (c.kind === 'extraBuild') S.weapons.find(w => w.id === c.weapon).build = c.id;
   else if (c.kind === 'relic') {
     S.relics[c.id] = c.level;
     if (c.id === 'heart') heal(RELICS.heart.per);
@@ -619,7 +633,10 @@ function choose(c) {
     const owned = S.weapons.find(w => w.id === c.id);
     if (c.kind === 'evolve') { owned.evolved = true; burst(S.hero.x, S.hero.y, 50, WEAPONS[c.id].color); }
     else if (owned) owned.level = c.level;
-    else S.weapons.push({ id: c.id, level: 1, evolved: false, t: 0.2 });
+    else if (S.weapons.length < ACT_WEAPONS[S.act]) {
+      S.weapons.push({ id: c.id, level: 1, evolved: false, build: null, t: 0.2 });
+      S.pending.unshift('extraBuild');
+    }
   }
   S.hero.safeUntil = Math.max(S.hero.safeUntil, S.time + 0.6);
 }

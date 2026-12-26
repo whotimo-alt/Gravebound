@@ -13,6 +13,12 @@ function ready(w, s, dt) {
   return true;
 }
 
+// For long-range builds: an enemy away from the hero if there is one, otherwise any in range.
+function farTarget(range) {
+  const all = nearest(S.hero.x, S.hero.y, range, 80), far = all.filter(e => dist2(e, S.hero) > 170 ** 2);
+  return pick(far.length ? far : all);
+}
+
 const WEAPONS = {
   blades: {
     name: 'Hungry Blades', color: '#cfd8dc', text: 'Each kill makes the circling blades wider and stronger, until you get hurt.',
@@ -109,7 +115,7 @@ const WEAPONS = {
       const face = Math.atan2(target.y - S.hero.y, target.x - S.hero.x);
       for (let i = 0; i < s.n; i++) {
         const a = s.circle ? face + (i / s.n) * TAU : face + (i - (s.n - 1) / 2) * 0.22;
-        shoot({ kind: 'spear', a, speed: 560, r: 12 * s.reach, dmg: s.dmg, life: 6, pierce: 999, out: 0.5 });
+        shoot({ kind: 'spear', a, speed: s.speed || 560, r: 12 * s.reach * (s.big || 1), dmg: s.dmg, life: 6, pierce: 999, out: s.out || 0.5 });
       }
       sound('throw');
     },
@@ -128,11 +134,12 @@ const WEAPONS = {
     evo: { name: 'Hellmouth', text: 'Fires become pits that drag enemies in.', n: 3, dmg: 56, cd: 1.35, radius: 80, life: 3.4, grow: 7, pull: 75 },
     update(S, w, s, dt) {
       if (!ready(w, s, dt)) return;
-      const targets = nearest(S.hero.x, S.hero.y, 340, 8);
+      const targets = nearest(S.hero.x, S.hero.y, s.range || 340, 8);
       if (!targets.length) { w.t = 0.1; return; }
       for (let i = 0; i < s.n; i++) {
-        const target = pick(targets), r = s.radius * s.reach;
-        S.lobs.push({ x0: S.hero.x, y0: S.hero.y, x1: target.x, y1: target.y, t: 0, dur: 0.45 + i * 0.08,
+        const r = s.radius * s.reach, side = i / s.n * TAU, out = s.n > 1 ? r * 0.7 : 0;
+        const target = s.own ? { x: S.hero.x + Math.cos(side) * out, y: S.hero.y + Math.sin(side) * out } : s.range ? farTarget(s.range) : pick(targets);
+        S.lobs.push({ boom: s.boom ? s.dmg * s.boom : 0, x0: S.hero.x, y0: S.hero.y, x1: target.x, y1: target.y, t: 0, dur: 0.45 + i * 0.08,
           zone: { r, maxR: r * 1.8, grow: s.grow, dps: s.dmg, life: s.life, pull: s.pull || 0 } });
       }
       sound('throw');
@@ -187,15 +194,17 @@ const WEAPONS = {
     evo: { name: 'Glass Cathedral', text: 'Enemies freeze solid and shatter twice as wide.', dmg: 54, cd: 1.25, radius: 175, slow: 1, shard: 100 },
     update(S, w, s, dt) {
       if (!ready(w, s, dt)) return;
-      const r = s.radius * s.reach;
-      area(S.hero.x, S.hero.y, r, e => {
+      const r = s.radius * s.reach, at = s.range ? farTarget(s.range) : S.hero;
+      if (!at) { w.t = 0.1; return; }
+      const { x, y } = at;
+      area(x, y, r, e => {
         // Bosses resist the cold, so a freeze can never lock them in place.
         e.slow = e.boss ? 0.25 : s.slow;
         e.slowUntil = S.time + (s.slow === 1 ? 0.9 : 1.6);
         e.shard = { r: s.shard * s.reach, dmg: s.dmg * 0.8 };
-        damage(e, s.dmg, e.x - S.hero.x, e.y - S.hero.y, 80, 'frost');
+        damage(e, s.dmg, e.x - x, e.y - y, 80, 'frost');
       });
-      S.fx.push({ kind: 'ring', x: S.hero.x, y: S.hero.y, r, t: 0, life: 0.4, color: '#9fd8f0', fill: true });
+      S.fx.push({ kind: 'ring', x, y, r, t: 0, life: 0.4, color: '#9fd8f0', fill: true });
       sound('frost');
     },
     onKill(S, w, s, e) {
@@ -230,7 +239,7 @@ const WEAPONS = {
       for (let i = 0; i < pts.length - 14; i++) {
         if (dist2(pts[i], h) > 20 * 20) continue;
         const loop = pts.slice(i);
-        if (loopArea(loop) < 2500) continue;
+        if (loopArea(loop) < (s.minLoop || 2500)) continue;
         const c = { x: 0, y: 0 };
         for (const p of loop) { c.x += p.x / loop.length; c.y += p.y / loop.length; }
         const r = Math.sqrt(Math.max(...loop.map(p => dist2(p, c))));
@@ -256,8 +265,12 @@ const WEAPONS = {
     ],
     evo: { name: 'Funeral Procession', text: 'Four shadows follow you, one behind another.', lags: [0.6, 1.2, 1.8, 2.4], dmg: 72, cd: 0.42, radius: 78 },
     update(S, w, s, dt) {
-      w.shades = s.lags.map(lag => S.trail.find(p => p.t >= S.time - lag) || S.hero);
-      if (!ready(w, s, dt)) return;
+      const heel = lag => S.trail.find(p => p.t >= S.time - lag * (s.lagBy || 1)) || S.hero;
+      if (!s.range) w.shades = s.lags.map(heel);
+      const strike = ready(w, s, dt);
+      // The Prowler jumps to a new victim for each slash.
+      if (s.range && (strike || !w.shades)) w.shades = s.lags.map(lag => { const e = farTarget(s.range); return e ? { x: e.x + 18, y: e.y, flip: -1 } : heel(lag); });
+      if (!strike) return;
       const r = s.radius * s.reach;
       for (const p of w.shades) {
         area(p.x, p.y, r, e => damage(e, s.dmg, e.x - p.x, e.y - p.y, 50, 'shadow'));
@@ -310,15 +323,21 @@ const WEAPONS = {
     update(S, w, s, dt) {
       w.flowers = w.flowers || [];
       if (ready(w, s, dt)) this.plant(w, s, S.hero.x, S.hero.y);
+      w.angle = (w.angle || 0) + 1.6 * dt;
+      w.flowers.forEach((f, i) => {
+        if (!s.walk) return;
+        const a = w.angle + i / w.flowers.length * TAU;
+        f.x = S.hero.x + Math.cos(a) * s.walk; f.y = S.hero.y + Math.sin(a) * s.walk + 14;
+      });
       for (const f of w.flowers) {
         f.life -= dt; f.t -= dt;
         if (f.life <= 0 && s.burst) S.blasts.push({ x: f.x, y: f.y, r: s.burst * s.reach, t: 0, delay: 0.05, dmg: s.dmg * 2, source: 'bloom', color: '#c3d86a' });
         if (f.t > 0) continue;
-        const target = nearest(f.x, f.y, 260 * s.reach, 1)[0];
+        const target = nearest(f.x, f.y, (s.sight || 260) * s.reach, 1)[0];
         f.t = target ? s.rate : 0.15;
         if (!target) continue;
         const face = Math.atan2(target.y - f.y, target.x - f.x), n = s.spray || 1;
-        for (let i = 0; i < n; i++) shoot({ kind: 'bloom', x: f.x, y: f.y - 14, a: face + (i - (n - 1) / 2) * 0.25, speed: 430, r: 7, dmg: s.dmg, life: 0.8, pierce: 1 });
+        for (let i = 0; i < n; i++) shoot({ kind: 'bloom', x: f.x, y: f.y - 14, a: face + (i - (n - 1) / 2) * 0.25, speed: 430, r: 7, dmg: s.dmg, life: s.flight || 0.8, pierce: s.pierce || 1 });
       }
       w.flowers = w.flowers.filter(f => f.life > 0);
     },
@@ -354,11 +373,23 @@ function weaponStats(S, w) {
   if (s.spin) s.spin *= haste;
   if (s.rate) s.rate /= haste;
   if (s.need) s.need /= haste;
-  s.reach = 1 + bonus('reach') + 0.1 * bonus('lsize') + 0.25 * bonus('bsize') + 0.3 * bonus('bfinal');
-  s.dmg *= (1 + 0.12 * bonus('lpow') + 0.3 * bonus('bpow')) * (1 + 0.6 * bonus('bfinal'));
-  const fast = 1 + 0.08 * bonus('lspd') + 0.2 * bonus('bspd');
+  // Chest upgrades and the character's build belong to the starting weapon. The rest helps every weapon.
+  const own = w === S.weapons[0], craft = id => own ? bonus(id) : 0;
+  s.reach = 1 + bonus('reach') + 0.1 * bonus('lsize') + 0.25 * craft('bsize') + 0.3 * craft('bfinal');
+  s.dmg *= (1 + 0.12 * bonus('lpow') + 0.3 * craft('bpow')) * (1 + 0.6 * craft('bfinal'));
+  if (s.loop) s.loop *= 1 + 0.12 * bonus('lpow');
+  const fast = 1 + 0.08 * bonus('lspd') + 0.2 * craft('bspd');
   if (s.cd) s.cd /= fast;
   if (s.spin) s.spin *= fast;
+  if (!own) {
+    const build = w.build && EXTRA_BUILDS[w.id][w.build];
+    if (build) {
+      for (const k in build[3]) s[k] *= build[3][k];
+      Object.assign(s, build[4]);
+      if (s.more) s.n += s.more;
+    }
+    return s;
+  }
   if (s.n) s.n += bonus('bnum') + 2 * bonus('bfinal');
   const b = S.build;
   if (b === 'swarm') { s.n += 2; s.dmg *= 0.7; }
@@ -394,26 +425,52 @@ for (const [id, name, color, kind, b, text] of [
     evo: { name: name + ' Ascended', text: 'Far stronger, bigger and faster.', dmg: b.dmg * 3, n: b.n + 2, r: b.r * 1.35, cd: b.cd * 0.75 },
     update(S, w, s, dt) {
       if (kind === 'orbit') {
-        w.angle = (w.angle || 0) + 2 * dt;
+        w.angle = (w.angle || 0) + (s.turn || 2) * dt;
+        const orbit = (s.orbit || 130) * s.reach;
         for (let i = 0; i < s.n; i++) {
-          const a = w.angle + i * TAU / s.n, x = S.hero.x + Math.cos(a) * 130 * s.reach, y = S.hero.y + Math.sin(a) * 130 * s.reach;
+          const a = w.angle + i * TAU / s.n, x = S.hero.x + Math.cos(a) * orbit, y = S.hero.y + Math.sin(a) * orbit;
           area(x, y, s.r * s.reach, e => { if ((e.orbUntil || 0) <= S.time) { e.orbUntil = S.time + 0.4; damage(e, s.dmg, 0, 0, 0, id); } });
           S.fx.push({ kind: 'ring', x, y, r: s.r * s.reach, t: 0, life: 0.05, color, fill: true });
         }
         return;
       }
       if (!ready(w, s, dt)) return;
-      const h = S.hero, r = s.r * s.reach, near = nearest(h.x, h.y, 380, 12);
-      if (kind === 'trap') { for (let i = 0; i < s.n; i++) S.zones.push({ x: h.x + rand(-30, 30) * i, y: h.y + rand(-30, 30) * i, r, maxR: r, grow: 0, dps: s.dmg, life: 5, pull: 0, source: id, t: 0, tick: 0, seed: i }); return; }
+      const h = S.hero, r = s.r * s.reach, near = nearest(h.x, h.y, s.range || 380, 12);
+      const target = () => s.range ? farTarget(s.range) : pick(near);
+      const around = i => { const a = w.turn + i / s.n * TAU; return { x: h.x + Math.cos(a) * s.ring, y: h.y + Math.sin(a) * s.ring }; };
+      const lob = (t, i, zone) => S.lobs.push({ x0: h.x, y0: h.y, x1: t.x, y1: t.y, t: 0, dur: 0.4 + i * 0.1, zone: { r, maxR: r, grow: 0, dps: s.dmg, pull: 0, source: id, color, ...zone } });
+      w.turn = (w.turn || 0) + 0.7;
+      if (kind === 'trap' && !s.range) {
+        for (let i = 0; i < s.n; i++) {
+          const at = s.ring ? around(i) : { x: h.x + rand(-30, 30) * i, y: h.y + rand(-30, 30) * i };
+          S.zones.push({ ...at, r, maxR: r, grow: 0, dps: s.dmg, life: s.lasts || 5, pull: 0, source: id, color, t: 0, tick: 0, seed: i });
+        }
+        return;
+      }
       if (!near.length) { w.t = 0.1; return; }
-      if (kind === 'nova') {
-        for (let i = 0; i < s.n; i++) S.blasts.push({ x: h.x, y: h.y, r: r * (1 + i * 0.3), t: 0, delay: 0.05 + i * 0.18, dmg: s.dmg, source: id, color });
+      if (kind === 'trap') for (let i = 0; i < s.n; i++) lob(target(), i, { life: 5 });
+      else if (s.wave) {
+        const face = Math.atan2(near[0].y - h.y, near[0].x - h.x);
+        for (let i = 0; i < s.n; i++) shoot({ kind: 'wave', source: id, color, a: face + (i - (s.n - 1) / 2) * 0.4, speed: 470, r: r * 0.45, dmg: s.dmg, life: 1, pierce: 99 });
+      } else if (s.line) {
+        const face = Math.atan2(near[0].y - h.y, near[0].x - h.x);
+        for (let i = 0; i < s.n; i++) for (let j = 1; j <= s.line; j++) {
+          const a = face + i * TAU / s.n, d = j * r * 1.15;
+          S.blasts.push({ x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d, r, t: 0, delay: j * 0.08, dmg: s.dmg, source: id, color });
+        }
+      } else if (kind === 'nova') {
+        const at = s.range ? target() : h;
+        for (let i = 0; i < s.n; i++) S.blasts.push({ x: at.x, y: at.y, r: r * (1 + i * 0.3), t: 0, delay: 0.05 + i * 0.18, dmg: s.dmg, stun: s.stun, source: id, color });
       } else if (kind === 'fan') {
         const face = Math.atan2(near[0].y - h.y, near[0].x - h.x);
-        for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', source: id, a: face + (i - (s.n - 1) / 2) * 0.18, speed: 520, r: r, dmg: s.dmg, life: 0.7, pierce: 1 });
+        for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', source: id, color, a: face + (i - (s.n - 1) / 2) * (s.spread || 0.18), speed: s.speed || 520, r: r, dmg: s.dmg, life: s.flight || 0.7, pierce: s.pierce || 1 });
+      } else if (s.cling) {
+        // One cloud that lasts until the next, bigger for every extra pool.
+        const size = r * (1 + 0.2 * (s.n - 1));
+        S.zones.push({ x: h.x, y: h.y, cling: true, r: size, maxR: size, grow: 0, dps: s.dmg, life: s.cd + 0.1, pull: 0, source: id, color, t: 0, tick: 0, seed: 1 });
       } else for (let i = 0; i < s.n; i++) {
-        const t = pick(near);
-        if (kind === 'zone') S.lobs.push({ x0: h.x, y0: h.y, x1: t.x, y1: t.y, t: 0, dur: 0.4 + i * 0.1, zone: { r, maxR: r, grow: 0, dps: s.dmg, life: 3, pull: 0, source: id } });
+        const t = s.ring ? around(i) : target();
+        if (kind === 'zone') lob(t, i, { life: 3 });
         else S.blasts.push({ x: t.x, y: t.y, r, t: 0, delay: 0.15 + i * 0.07, dmg: s.dmg, source: id, color });
       }
     },

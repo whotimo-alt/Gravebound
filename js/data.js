@@ -1,6 +1,7 @@
 // Tuning numbers for everything except weapons. Change these to rebalance the game.
 
-const MAX_WEAPONS = 3;
+// Weapons you can carry in each act, counting the starting one. Every act opens with a choice of a new extra weapon.
+const ACT_WEAPONS = [2, 3, 4];
 // A full run is three acts, using these stages in order.
 const ACTS = [0, 2, 4];
 const ASCENSIONS = ['No extra challenge', 'A second elite hunts you', 'Bosses charge more often', 'Healing is halved', 'Enemies are faster and tougher', 'Bosses gain an attack below half health'];
@@ -9,7 +10,9 @@ const PATH = { area: 900, areas: 6, half: 750, start: -220, dark: 20 };
 PATH.end = PATH.area * PATH.areas;
 const areaAt = x => Math.max(0, Math.min(PATH.areas - 1, Math.floor(x / PATH.area)));
 const inside = p => p.x > PATH.start && p.x < PATH.end && Math.abs(p.y) < PATH.half;
-// The extra weapons only this character can find. A run holds two of them.
+// How tough enemies are in each act. The area numbers multiply once for every area you walk.
+const ACT_FOES = { hp: [1, 3, 6], hpPerArea: [1.34, 1.58, 1.67], dmg: [0.92, 1.4, 1.75], dmgPerArea: [1.2, 1.3, 1.34], bossHp: [0.85, 4, 9] };
+// The extra weapons that suit each character. If fewer than three are left to choose from, others fill the gap.
 const HERO_WEAPONS = {
   bolt: ['flask', 'bloom', 'venom', 'hexnova'],
   crossbow: ['spear', 'thread', 'traps', 'rain'],
@@ -137,8 +140,10 @@ const CHEST = { first: 20, every: [28, 42], most: 3, healChance: 0.4, heals: 0.4
 // Grave coins earned by a run.
 const coinsFor = run => Math.round(run.kills / 14 + run.bosses * 12 + (run.over === 'won' ? 35 + run.stage * 20 : 0));
 
-// Levels are rarer than before, about four or five in each act.
-function xpNeeded(level) { return 40 + level * 26; }
+// Souls needed for the next level.
+function xpNeeded(level) { return 16 + level * 12; }
+// Past this many levels in an area, its enemies give less, so standing still never beats moving on.
+const LEVEL_PACE = { start: 4, perArea: 1, after: 0.12 };
 
 // Three builds for each character's weapon: name, description, its three chest upgrades.
 const BUILDS = {
@@ -152,3 +157,40 @@ for (const [id, name, text, max, label] of [
   ['bpow', 'Brutal Craft', '+30% weapon damage', 3, 'Build upgrade'], ['bspd', 'Frenzy', 'Weapon works 20% faster', 3, 'Build upgrade'], ['bsize', 'Grand Design', '+25% weapon size', 3, 'Build upgrade'],
   ['bnum', 'Multiply', '+1 projectile, blade or strike', 3, 'Build upgrade'], ['bfinal', 'Final Form', 'Your weapon transforms: much stronger, bigger and more of it', 1, 'Final form'],
 ]) RELICS[id] = { label: 'Build upgrade', max: 3, hero: 'any', name, text, max, label, per: 1, color: '#c9a7ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' };
+
+// Every extra weapon has two builds, picked when you take it: one fights up close, the other from afar.
+// Each row: name, close or long range, description, numbers to multiply, and settings its update() reads.
+const EXTRA_BUILDS = {
+  flask: { hearth: ['Hearthfire', 'Close', 'Fire pours out at your own feet, wide and very hot.', { dmg: 2, radius: 1.3, life: 0.45 }, { own: true }],
+    comet: ['Comet Flask', 'Long', 'Thrown across the field, and bursts where it lands.', { cd: 1.1 }, { range: 580, boom: 1.6 }] },
+  bloom: { wreath: ['Walking Wreath', 'Close', 'Flowers circle you as you walk, and shoot twice as fast.', { rate: 0.5, dmg: 1.15 }, { walk: 70, sight: 190 }],
+    longstem: ['Longstem', 'Long', 'Flowers stay where the dead fell, and their thorns fly far through whole lines.', { dmg: 1.5 }, { sight: 460, pierce: 5, flight: 1.3 }] },
+  venom: { miasma: ['Miasma', 'Close', 'A poison cloud clings to you and moves with you.', { dmg: 1.2, r: 1.45 }, { cling: true }],
+    vials: ['Plague Vials', 'Long', 'Two more vials, lobbed deep into the crowd.', { dmg: 0.85 }, { range: 580, more: 2 }] },
+  hexnova: { inner: ['Inner Circle', 'Close', 'A tight ring of curses, cast nearly twice as often.', { r: 0.85, cd: 0.55, dmg: 1.2 }, {}],
+    distant: ['Distant Rite', 'Long', 'The ring opens beneath enemies far away.', { dmg: 1.35 }, { range: 520 }] },
+  spear: { leash: ['Short Leash', 'Close', 'Spears snap out and back in a blink.', { cd: 0.55, dmg: 0.95 }, { out: 0.2 }],
+    exile: ['Exile', 'Long', 'Big spears fly far, and cut again all the way home.', { dmg: 1.6 }, { out: 0.85, speed: 680, big: 1.5 }] },
+  thread: { noose: ['Noose', 'Close', 'A short thread that cuts deep. Even tiny loops close.', { len: 0.7, dmg: 2.4, loop: 1.7 }, { minLoop: 700 }],
+    seam: ['Long Seam', 'Long', 'A thread nearly twice as long, for great sweeping loops.', { len: 1.8, dmg: 1.2, loop: 1.3 }, {}] },
+  traps: { jaws: ['Ring of Jaws', 'Close', 'Two more traps, set in a ring around you.', { dmg: 1.6 }, { ring: 58, more: 2, lasts: 2 }],
+    snares: ['Thrown Snares', 'Long', 'Bigger traps, hurled under distant enemies.', { dmg: 1.4, r: 1.35 }, { range: 560 }] },
+  rain: { canopy: ['Canopy', 'Close', 'Four more arrows, falling in a circle around you.', { dmg: 1.2 }, { ring: 90, more: 4 }],
+    siege: ['Siege Volley', 'Long', 'Great arrows crash down far away.', { dmg: 1.5, r: 1.45 }, { range: 600 }] },
+  bell: { knell: ['Death Knell', 'Close', 'A small toll with crushing force.', { radius: 0.7, dmg: 1.9 }, {}],
+    cathedral: ['Cathedral Bell', 'Long', 'A toll that rolls across the whole field.', { radius: 1.7, dmg: 0.7 }, {}] },
+  shadow: { clinging: ['Clinging Shadow', 'Close', 'It stays at your heels and slashes much faster.', { cd: 0.6, radius: 1.2 }, { lagBy: 0.35 }],
+    prowler: ['Prowler', 'Long', 'It leaves your side to hunt enemies far away.', { dmg: 1.3, radius: 1.15 }, { range: 480 }] },
+  cleave: { execution: ['Executioner', 'Close', 'A shorter sweep that hits more than twice as hard.', { r: 0.9, dmg: 2.2 }, {}],
+    thrown: ['Thrown Oath', 'Long', 'The sweep flies outward, cutting through everything.', { dmg: 1.5 }, { wave: true }] },
+  quake: { bulwark: ['Bulwark', 'Close', 'A heavier slam that stuns whatever it hits.', { dmg: 1.6 }, { stun: 0.9 }],
+    fault: ['Fault Line', 'Long', 'The ground splits in a long line toward your enemies.', { r: 0.6, dmg: 1.4, cd: 0.75 }, { line: 5 }] },
+  frost: { cold: ['Cold Heart', 'Close', 'A smaller, bitter chill that comes faster.', { radius: 0.8, dmg: 1.6, cd: 0.8 }, {}],
+    avalanche: ['Avalanche', 'Long', 'The chill breaks over enemies far away.', { dmg: 1.4 }, { range: 520 }] },
+  orb: { halo: ['Halo', 'Close', 'One more ball, on a tight and rapid orbit.', { dmg: 1.6 }, { orbit: 78, turn: 4, more: 1 }],
+    moon: ['Far Moon', 'Long', 'A huge ball on a wide, sweeping orbit.', { dmg: 2.2, r: 1.7 }, { orbit: 215, turn: 1.7 }] },
+  sky: { roar: ['Thunder Roar', 'Close', 'A broad, brutal blast at short range.', { dmg: 2.1 }, { flight: 0.3, more: 4, spread: 0.24, pierce: 4 }],
+    lance: ['Gale Lance', 'Long', 'A narrow gust that flies far and pierces.', { dmg: 2.1 }, { flight: 1.3, spread: 0.06, pierce: 6, speed: 640 }] },
+  field: { skin: ['Skin of Sparks', 'Close', 'The air against your skin burns twice as hot.', { dmg: 2, r: 0.95 }, {}],
+    drift: ['Drifting Field', 'Long', 'The field leaves you and settles on far enemies.', { dmg: 1.5, r: 1.15 }, { range: 480 }] },
+};
