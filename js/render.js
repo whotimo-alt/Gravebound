@@ -339,10 +339,35 @@ function drawChest(c) {
   put(SPRITES.chest, c.x, c.y - drop);
 }
 
+// One figure for each character.
+const robe = (g, c) => shape(g, c, [[-6, -10], [-15, 6, -13, 20], [0, 22], [13, 20], [15, 6, 6, -10]]);
+const face = (g, skin, eye) => { dot(g, 0, -14, 8, skin); dot(g, -3, -14, 1.6, eye); dot(g, 3, -14, 1.6, eye); };
+SPRITES.bolt = sprite(60, g => {      // Witch: tall hat and green-lit eyes
+  robe(g, '#5b3a86'); face(g, '#cfe3c0', '#1d6b4f');
+  shape(g, '#35205a', [[-16, -17], [-6, -20], [4, -30], [12, -27], [7, -20], [16, -17], [0, -15]]);
+  dot(g, 14, 2, 4, '#7fe0d0');
+});
+SPRITES.crossbow = sprite(60, g => {  // Hunter: green hood and crossbow
+  robe(g, '#3f5a32'); shape(g, '#2c4023', [[-11, -8], [-13, -26, 0, -27], [13, -26, 11, -8], [0, -3]]); face(g, '#d9b08c', '#1b1410');
+  shape(g, '#8a6438', [[6, 1], [21, 1], [21, 5], [6, 5]]); shape(g, '#d9c27a', [[16, -7], [23, 3], [16, 13], [19, 3]]);
+});
+SPRITES.blades = sprite(60, g => {    // Fallen Knight: steel helm, red plume, shield
+  robe(g, '#59636e');
+  shape(g, '#a83d34', [[-2, -24], [-10, -30, -16, -18], [-8, -22, -2, -19]]);
+  shape(g, '#aab4bd', [[-9, -6], [-9, -24, 0, -24], [9, -24, 9, -6], [0, -3]]);
+  shape(g, '#14181c', [[-7, -16], [7, -16], [7, -13], [-7, -13]], null);
+  shape(g, '#7a2f2b', [[-20, -2], [-7, -2], [-8, 10, -13, 15], [-19, 10, -20, -2]]);
+});
+SPRITES.storm = sprite(60, g => {     // Stormcaller: white hair and a charged staff
+  robe(g, '#2f4f8f'); dot(g, 0, -16, 10, '#eef4ff'); face(g, '#c79a7a', '#2a6cff');
+  shape(g, '#eef4ff', [[-8, -19], [-2, -28], [0, -22], [6, -29], [8, -18]]);
+  shape(g, '#6b4a2f', [[13, -16], [16, -16], [16, 20], [13, 20]]); dot(g, 14.5, -20, 5.5, '#8fd8ff');
+});
+
 function drawHero() {
   const h = S.hero, hurt = S.time < h.safeUntil && Math.sin(S.time * 45) > 0;
   shadow(h.x, h.y + 19, 14);
-  put(SPRITES.hero, h.x, h.y - (h.moving ? Math.abs(Math.sin(S.time * 11)) * 3 : 0), h.flip, 1, 1, hurt);
+  put(SPRITES[playing()] || SPRITES.hero, h.x, h.y - (h.moving ? Math.abs(Math.sin(S.time * 11)) * 3 : 0), h.flip, 1, 1, hurt);
 }
 
 function drawPath() {

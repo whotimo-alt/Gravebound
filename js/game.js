@@ -581,6 +581,10 @@ function rollChoices() {
     while (i < pool.length - 1 && (roll -= pool[i].weight) > 0) i++;
     out.push(pool.splice(i, 1)[0]);
   }
+  if (S.weapons.length === 1 && !out.some(c => c.kind === 'weapon' && c.id !== playing())) {
+    const id = pick(HERO_WEAPONS[playing()]);
+    out[out.length < 3 ? out.length : 2] = { kind: 'weapon', id, level: 1 };
+  }
   if (!out.length) out.push({ kind: 'heal' });
   return out;
 }

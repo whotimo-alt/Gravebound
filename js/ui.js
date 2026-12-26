@@ -63,7 +63,7 @@ function showMap() {
   showPanel(`
     <h1 class="small">Choose your character</h1>
     <div class="starters">${Object.entries(HEROES).map(([id, [name, passive]]) => `
-      <button data-hero="${id}">${icon(WEAPONS[id], 34)}<strong>${name}</strong><span>${passive}${unlocked(id) ? ` Ascension ${unlocked(id)} unlocked.` : ''}</span></button>`).join('')}</div>
+      <button data-hero="${id}"><img src="${SPRITES[id].base.toDataURL()}" width="76" height="76" alt=""><strong>${name}</strong><span>${passive}${unlocked(id) ? ` Ascension ${unlocked(id)} unlocked.` : ''}</span></button>`).join('')}</div>
     <div class="actions"><button data-act="menu">Back</button></div>`, 'title');
 }
 
@@ -164,6 +164,13 @@ function showEnd() {
     <h1>${won ? 'Run complete' : 'You have fallen'}</h1>
     <p class="lead">Act ${S.act + 1}, level ${S.level}, ${S.kills.toLocaleString()} slain. You earned ${coins(earned)}.${won && S.asc < 5 ? ` Ascension ${S.asc + 1} is open for the ${HEROES[id][0]}.` : ''}</p>
     <div class="actions"><button class="main" data-act="again">Run again</button><button data-act="shop">Blessings</button><button data-act="menu">Main menu</button></div>`, 'end');
+}
+
+function pickChoice(i) {
+  // Short guard, so a tap meant for steering doesn't pick a card.
+  if (!S || !S.choices || !S.choices[i] || performance.now() - panelAt < 250) return;
+  choose(S.choices[i]);
+  hidePanel();
 }
 
 const ACTIONS = {
