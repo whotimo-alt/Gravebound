@@ -55,21 +55,24 @@ function showMenu() {
     <p class="hint">${coins(save.coins)}</p>${homeHint()}`, 'title');
 }
 
+let ascChosen = 0;
+const unlocked = id => (save.asc || {})[id] || 0;
 function showMap() {
-  S = null; paused = false;
+  S = null; paused = false; backdrop = 0;
   $('hud').hidden = true;
-  backdrop = Math.min(save.cleared, STAGES.length - 1);
-  const done = save.cleared >= STAGES.length;
   showPanel(`
-    <h1>Gravebound</h1>
-    <p class="lead">${done ? 'Morwen is dead and the graves are quiet. Any stage can still be walked again.' : 'Five places stand between you and the Last Queen. Your weapons strike on their own. You keep moving.'}</p>
-    <ol class="map">${STAGES.map((s, i) => {
-      const open = i <= save.cleared, beaten = i < save.cleared;
-      return `<li><button data-stage="${i}" ${open ? '' : 'disabled'} class="${i === save.cleared ? 'next' : ''}" style="--ground:${s.ground[0]};--grass:${s.ground[3]}">
-        <strong>${s.name}</strong><em>${beaten ? 'Cleared' : open ? 'Enter' : 'Locked'}</em>
-        <span>${open ? s.text : `Beat ${STAGES[i - 1].name} to open the way.`}</span></button></li>`;
-    }).join('')}</ol>
-    <div class="actions"><button data-act="menu">Main menu</button>${coins(save.coins)}</div>${homeHint()}`, 'title');
+    <h1 class="small">Choose your character</h1>
+    <div class="starters">${Object.entries(HEROES).map(([id, [name, passive]]) => `
+      <button data-hero="${id}">${icon(WEAPONS[id], 34)}<strong>${name}</strong><span>${passive}${unlocked(id) ? ` Ascension ${unlocked(id)} unlocked.` : ''}</span></button>`).join('')}</div>
+    <div class="actions"><button data-act="menu">Back</button></div>`, 'title');
+}
+
+function showAscensions(id) {
+  showPanel(`
+    <h1 class="small">${HEROES[id][0]}</h1>
+    <div class="menu">${ASCENSIONS.slice(0, unlocked(id) + 1).map((text, i) => `
+      <button data-start="${id}" data-asc="${i}">${i ? `Ascension ${i}` : 'Normal'}<br><span>${text}</span></button>`).join('')}</div>
+    <div class="actions"><button data-act="map">Back</button></div>`, 'title');
 }
 
 function showWeapons(i) {
@@ -110,7 +113,8 @@ function buy(id) {
 }
 
 function start(weapon) {
-  newRun(weapon, stageChosen, save.blessings);
+  newRun(weapon, ACTS[0], save.blessings);
+  S.asc = ascChosen;
   paused = false;
   hidePanel();
   $('hud').hidden = false;
@@ -152,29 +156,14 @@ function showPause() {
 }
 
 function showEnd() {
-  const won = S.over === 'won', last = S.stage === STAGES.length - 1, earned = coinsFor(S), opened = won && S.stage === save.cleared;
+  const won = S.over === 'won', id = S.weapons[0].id, earned = coinsFor(S);
   save.coins += earned;
-  if (opened) save.cleared++;
+  if (won) save.asc = { ...save.asc, [id]: Math.max(unlocked(id), Math.min(5, S.asc + 1)) };
   store();
-  const total = S.weapons.reduce((sum, w) => sum + (S.dealt[w.id] || 0), 0) || 1;
-  const rows = S.weapons.map(w => ({ w, d: S.dealt[w.id] || 0 })).sort((a, b) => b.d - a.d).map(({ w, d }) => {
-    const def = WEAPONS[w.id];
-    return `<li>${icon(def, 22)}<span>${w.evolved ? def.evo.name : `${def.name}, level ${w.level}`}</span><b>${Math.round(d).toLocaleString()}</b><i style="width:${d / total * 100}%;background:${def.color}"></i></li>`;
-  }).join('');
-  const title = won ? (last ? 'Dawn breaks' : `${stage().bosses.at(-1).name} has fallen`) : S.over === 'left' ? 'You turned back' : 'You have fallen';
-  const story = won && last ? 'Morwen is dust. For the first time in a hundred years the sun climbs over the graves, and nothing beneath them stirs. Your lantern can go out now. ' : '';
-  const next = won && !last;
-  showPanel(`<h1 class="small">${title}</h1>
-    <p class="lead">${story}You lasted ${clock(S.time)}, reached level ${S.level}, slew ${S.kills.toLocaleString()} and earned ${coins(earned)}.${opened && next ? ` The way to ${STAGES[S.stage + 1].name} is open.` : ''}</p>
-    <h2>Damage dealt</h2><ul class="report">${rows}</ul>
-    <div class="actions">${next ? '<button data-act="next" class="main">Next stage</button>' : last && won ? '' : '<button data-act="again" class="main">Try again</button>'}<button data-act="shop">Blessings</button><button data-act="map">Map</button></div>`, `end ${won && last ? 'dawn' : ''}`);
-}
-
-function pickChoice(i) {
-  // Short guard, so a tap meant for steering doesn't pick a card.
-  if (!S || !S.choices || !S.choices[i] || performance.now() - panelAt < 250) return;
-  choose(S.choices[i]);
-  hidePanel();
+  showPanel(`
+    <h1>${won ? 'Run complete' : 'You have fallen'}</h1>
+    <p class="lead">Act ${S.act + 1}, level ${S.level}, ${S.kills.toLocaleString()} slain. You earned ${coins(earned)}.${won && S.asc < 5 ? ` Ascension ${S.asc + 1} is open for the ${HEROES[id][0]}.` : ''}</p>
+    <div class="actions"><button class="main" data-act="again">Run again</button><button data-act="shop">Blessings</button><button data-act="menu">Main menu</button></div>`, 'end');
 }
 
 const ACTIONS = {
@@ -191,7 +180,7 @@ const ACTIONS = {
   },
   shop() { S = null; $('hud').hidden = true; showShop(); },
   next() { showWeapons(S.stage + 1); S = null; $('hud').hidden = true; },
-  again() { stageChosen = S.stage; start(S.weapons[0].id); },
+  again() { ascChosen = S.asc; start(S.weapons[0].id); },
   reroll() { if (reroll()) showChoices(); },
 };
 $('panel').addEventListener('click', ev => {
@@ -199,8 +188,8 @@ $('panel').addEventListener('click', ev => {
   if (!b || b.disabled) return;
   wakeAudio();
   const { stage: st, start: weapon, pick: choice, buy: blessing, act } = b.dataset;
-  if (st) showWeapons(+st);
-  else if (weapon) start(weapon);
+  if (b.dataset.hero) unlocked(b.dataset.hero) ? showAscensions(b.dataset.hero) : (ascChosen = 0, start(b.dataset.hero));
+  else if (weapon) { ascChosen = +b.dataset.asc || 0; start(weapon); }
   else if (choice) pickChoice(+choice);
   else if (blessing) buy(blessing);
   else if (act) ACTIONS[act]();

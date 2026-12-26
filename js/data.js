@@ -1,6 +1,9 @@
 // Tuning numbers for everything except weapons. Change these to rebalance the game.
 
 const MAX_WEAPONS = 3;
+// A full run is three acts, using these stages in order.
+const ACTS = [0, 2, 4];
+const ASCENSIONS = ['No extra challenge', 'A second elite hunts you', 'Bosses charge more often', 'Healing is halved', 'Enemies are faster and tougher', 'Bosses gain an attack below half health'];
 // A stage is a walled path of areas, walked from left to right.
 const PATH = { area: 900, areas: 6, half: 750, start: -220, dark: 20 };
 PATH.end = PATH.area * PATH.areas;

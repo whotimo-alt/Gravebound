@@ -14,6 +14,7 @@ function newRun(weaponId, stage = 0, blessings = {}) {
     stage, blessings: { ...blessings },
     area: 0, dark: -650,
     gate: false, orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
+    act: 0, asc: 0, startLevel: 1, actDone: false,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
     pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
@@ -39,7 +40,7 @@ const playing = () => S.weapons[0].id;
 const moveSpeed = () => HERO.speed * (1 + bonus('boots'));
 
 function heal(amount) {
-  const h = S.hero, gained = Math.min(maxHp() - h.hp, amount);
+  const h = S.hero, gained = Math.min(maxHp() - h.hp, amount * (S.asc >= 3 ? 0.5 : 1));
   h.hp += gained;
   if (gained >= 1) S.texts.push({ x: h.x, y: h.y - 34, v: `+${Math.round(gained)}`, t: 0, color: '#8fe08a' });
 }
@@ -116,7 +117,7 @@ function kill(e) {
     S.boss = null;
     S.shake = 0.6;
     sound('boss');
-    if (e.final) return finish('won');
+    if (e.final) { if (S.act >= ACTS.length - 1) return finish('won'); S.actDone = true; return; }
     // Boss reward: a free pick, a heal, and every soul on the ground flies to you.
     S.pending.push('boss');
     heal((maxHp() - S.hero.hp) / 2);
@@ -126,7 +127,7 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  dropSoul(e.x, e.y, S.level >= 5 + 4 * (e.area ?? 5) ? e.xp * 0.05 : e.xp);
+  dropSoul(e.x, e.y, S.level >= S.startLevel + 4 + 4 * (e.area ?? 5) ? e.xp * 0.05 : e.xp);
 }
 
 function dropSoul(x, y, value) {
@@ -151,7 +152,7 @@ function hurtHero(amount) {
     if (bonus('retort')) S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: (50 + S.time / 6) * bonus('retort'), source: 'world', color: '#cfd8dc' });
     return;
   }
-  h.hp -= amount * (1 - Math.min(0.65, bonus('ward')));
+  h.hp -= Math.min(amount, maxHp() * 0.3) * (1 - Math.min(0.65, bonus('ward')));
   for (const w of S.weapons) if (w.fed) w.fed *= w.keep || 0;
   S.shake = Math.max(S.shake, 0.18);
   sound('hurt');
@@ -200,9 +201,9 @@ function updatePath(dt) {
 
 function spawn(type, at = edgePoint()) {
   if (S.enemies.length >= MAX_ENEMIES) return;
-  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * enemyHpScale(m) * stage().power * 1.6 ** areaAt(at.x);
-  S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * rand(0.88, 1.12) * (1 + 0.07 * areaAt(at.x)),
-    dmg: d.dmg * enemyDmgScale(m) * (1 + S.stage * 0.22) * 1.35 ** areaAt(at.x), xp: d.xp * 0.7 * (1 + 0.8 * areaAt(at.x)), area: areaAt(at.x), heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
+  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * (1 + S.act) * (S.asc >= 4 ? 1.25 : 1) * enemyHpScale(m) * stage().power * 1.6 ** areaAt(at.x);
+  S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * (S.asc >= 4 ? 1.1 : 1) * rand(0.88, 1.12) * (1 + 0.07 * areaAt(at.x)),
+    dmg: d.dmg * (1 + S.act * 0.3) * (S.asc >= 4 ? 1.15 : 1) * enemyDmgScale(m) * (1 + S.stage * 0.22) * 1.35 ** areaAt(at.x), xp: d.xp * 0.7 * (1 + 0.8 * areaAt(at.x)), area: areaAt(at.x), heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
     wobble: rand(0, TAU), actAt: S.time + rand(1.5, 3.5) });
 }
 
@@ -217,6 +218,10 @@ function spawnBoss(def) {
 function updateSpawns(dt) {
   const st = stage();
   const first = st.bosses[0];
+  if (S.asc >= 1 && !S.hunted && S.area >= 4 && !S.boss) {
+    S.hunted = true;
+    spawnBoss({ name: 'Grave Hunter', look: first.look, hp: first.hp, speed: first.speed * 1.3, r: 26, dmg: first.dmg, moves: ['charge', 'fan'], summon: first.summon });
+  }
   if (S.nextBoss === 0 && S.area >= 2 && !S.boss) {
     S.nextBoss = 1;
     spawnBoss({ name: 'Gate Warden', look: first.look, hp: first.hp * 0.8, speed: first.speed * 1.15, r: 26, dmg: first.dmg, moves: ['charge', 'ring'], elite: true, summon: first.summon });
@@ -224,7 +229,7 @@ function updateSpawns(dt) {
   if (S.nextBoss === 1 && S.gate && S.area >= PATH.areas - 1 && !S.boss) {
     S.nextBoss = 2;
     const last = st.bosses.at(-1);
-    spawnBoss({ ...last, final: true, moves: ['rain', ...last.moves.filter(m => m !== 'rain'), 'rain'] });
+    spawnBoss({ ...last, final: true, moves: ['rain', ...last.moves.filter(m => m !== 'rain'), 'rain', ...(S.asc >= 2 ? ['charge', 'charge'] : [])] });
   }
 
   // Spawns ease off during boss fights so the boss stays readable.
@@ -285,6 +290,17 @@ function updateHealing(dt) {
   if (s.held >= 3 || S.time > s.until) { S.shrine = null; S.shrineAt = S.time + 100; }
 }
 
+// The next act keeps the character's build and starts with full health.
+function nextAct() {
+  const o = S, act = o.act + 1;
+  newRun(o.weapons[0].id, ACTS[act], o.blessings);
+  Object.assign(S, { act, asc: o.asc, level: o.level, startLevel: o.level, xp: o.xp, kills: o.kills, bosses: o.bosses,
+    relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: ['boss'],
+    weapons: o.weapons.map(w => ({ id: w.id, level: w.level, evolved: w.evolved, t: 0.3 })) });
+  S.hero.hp = maxHp();
+  S.texts.push({ x: 0, y: -70, v: `Act ${act + 1}: ${stage().name}`, t: 0, color: '#ffd36a' });
+}
+
 // ---------- One frame ----------
 function step(dt) {
   if (!S || S.over || S.choices) return;
@@ -303,6 +319,7 @@ function step(dt) {
   updateSouls(dt);
   updateEffects(dt);
   S.enemies = S.enemies.filter(e => !e.dead);
+  if (S.actDone && !S.over) return nextAct();
   if (S.pending.length && !S.over) { S.choiceFrom = S.pending.shift(); S.choices = rollChoices(); }
 }
 
@@ -492,6 +509,7 @@ const BOSS_MOVES = {
 };
 
 function bossMove(e, vx, vy, speed) {
+  if (S.asc >= 5 && e.final && !e.enraged && e.hp < e.maxHp / 2) { e.enraged = true; e.moves = [...e.moves, 'spiral', 'spiral']; }
   if (S.time >= e.stateUntil) {
     if (e.state === 'chase') {
       e.stateUntil = S.time + (e.final ? 2.3 : 3);
