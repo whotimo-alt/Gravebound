@@ -48,6 +48,7 @@ function showMenu() {
     <h1>Gravebound</h1>
     <div class="menu">
       <button class="main" data-act="map">Play</button>
+      <button data-act="original">Original mode</button>
       <button data-act="shop">Blessings</button>
       ${fullButton()}
       <button class="quiet" data-act="reset">Reset progress</button>
@@ -184,6 +185,7 @@ const ACTIONS = {
   full: toggleFull,
   map: showMap,
   menu: showMenu,
+  original() { location.href = 'original/index.html'; },
   reset() {
     if (!confirm('Erase all cleared stages, coins and blessings on this device?')) return;
     try { localStorage.removeItem(SAVE_KEY); } catch {}
