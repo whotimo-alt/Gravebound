@@ -119,3 +119,4 @@ button { border-radius: 14px; }
 .cards button.c-basic { background: #3a1c20; border-color: #e0606c; }
 .cards button.c-extra { background: #172c42; border-color: #5fa8e8; }
 .cards button.c-hero { background: #2c1f42; border-color: #a983e8; }
+.starters img { grid-row: 1 / 3; }
