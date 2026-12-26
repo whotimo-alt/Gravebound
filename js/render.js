@@ -390,7 +390,15 @@ function drawPath() {
   }
 }
 
+function drawLight() {
+  const h = S.hero, far = Math.hypot(view.w, view.h) * 0.62;
+  const glow = ctx.createRadialGradient(h.x, h.y, 30, h.x, h.y, far);
+  glow.addColorStop(0, 'rgba(255,214,150,.10)'); glow.addColorStop(0.45, 'rgba(0,0,0,0)'); glow.addColorStop(1, 'rgba(2,4,10,.55)');
+  ctx.fillStyle = glow; ctx.fillRect(h.x - far * 1.5, h.y - far * 1.5, far * 3, far * 3);
+}
+
 function drawAir() {
+  drawLight();
   drawPath();
   for (const w of S.weapons) for (const p of w.parts || []) {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(p.size / 15, p.size / 15);

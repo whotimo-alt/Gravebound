@@ -14,13 +14,13 @@ function newRun(weaponId, stage = 0, blessings = {}) {
     stage, blessings: { ...blessings },
     area: 0, dark: -650,
     gate: false, orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
-    act: 0, asc: 0, startLevel: 1, actDone: false,
+    build: null, act: 0, asc: 0, startLevel: 1, actDone: false,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
     pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
     weapons: [{ id: weaponId, level: 1, evolved: false, t: 0.3 }],
     relics: {}, dealt: {}, trail: [], trailAt: 0,
-    enemies: [], shots: [], enemyShots: [], lobs: [], zones: [], wires: [], blasts: [], gems: [], chests: [], fx: [], texts: [],
+    enemies: [], shots: [], enemyShots: [], lobs: [], zones: [], wires: [], blasts: [], gems: [], chests: [{ x: 420, y: 0, born: 0 }], fx: [], texts: [],
     spawnDebt: 0, nextBoss: 0, nextSwarm: 50, nextChest: CHEST.first, nextErupt: 8, boss: null, shake: 0,
   };
   S.hero.hp = maxHp();
@@ -107,7 +107,7 @@ function kill(e) {
   S.kills++;
   burst(e.x, e.y, e.boss ? 60 : 6, e.boss ? '#d9b36a' : '#8fa39a');
   if (playing() === 'bolt' && e.cursed) {
-    S.blasts.push({ x: e.x, y: e.y, r: 45 * (1 + 0.6 * bonus('wide')), t: 0, delay: 0.1, dmg: (10 + S.time / 20) * (1 + bonus('hex')), source: 'world', color: '#7fe0d0' });
+    S.blasts.push({ x: e.x, y: e.y, r: 45 * (1 + 0.6 * bonus('wide')), t: 0, delay: 0.1, dmg: (10 + S.time / 20) * (1 + S.act) * (1 + bonus('hex')) * (S.build === 'blast' ? 3 : 1), source: S.build === 'plague' ? 'bolt' : 'world', color: '#7fe0d0' });
   }
   // Hearts: always from heavy enemies, rarely from the rest.
   if (!e.boss && Math.random() < (e.heavy ? 1 : 0.015)) S.orbs.push({ x: e.x, y: e.y });
@@ -127,7 +127,7 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  dropSoul(e.x, e.y, S.level >= S.startLevel + 4 + 4 * (e.area ?? 5) ? e.xp * 0.05 : e.xp);
+  gainXp((S.level >= S.startLevel + 2 + (e.area ?? 5) ? e.xp * 0.05 : e.xp) * (1 + bonus('skull')));
 }
 
 function dropSoul(x, y, value) {
@@ -149,7 +149,7 @@ function hurtHero(amount) {
   if (playing() === 'blades' && S.time >= S.guardAt) {
     S.guardAt = S.time + 12 - 2.5 * bonus('guard');
     S.fx.push({ kind: 'ring', x: h.x, y: h.y, r: 40, t: 0, life: 0.4, color: '#cfd8dc', fill: true });
-    if (bonus('retort')) S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: (50 + S.time / 6) * bonus('retort'), source: 'world', color: '#cfd8dc' });
+    if (bonus('retort') || S.build === 'guardian') S.blasts.push({ x: h.x, y: h.y, r: 120, t: 0, delay: 0.05, dmg: (50 + S.time / 6) * (1 + S.act) * (1 + bonus('retort')), source: 'world', color: '#cfd8dc' });
     return;
   }
   h.hp -= Math.min(amount, maxHp() * 0.3) * (1 - Math.min(0.65, bonus('ward')));
@@ -192,11 +192,8 @@ function updatePath(dt) {
   if (here > S.area) {
     S.area = here;
     S.texts.push({ x: h.x, y: h.y - 70, v: `Area ${here + 1} of ${PATH.areas}: the dead grow stronger`, t: 0, color: '#ffd36a' });
-    if (here % 2) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-600, 600), born: S.time }));
+    if (here === 2 || here === 4) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-600, 600), born: S.time }));
   }
-  if (S.time > 8 && !S.boss) S.dark = Math.min(PATH.end - 900, S.dark + PATH.dark * dt);
-  S.dark = Math.max(S.dark, Math.min(PATH.end - 900, h.x - 800));
-  if (h.x < S.dark) hurtHero(14);
 }
 
 function spawn(type, at = edgePoint()) {
@@ -294,7 +291,7 @@ function updateHealing(dt) {
 function nextAct() {
   const o = S, act = o.act + 1;
   newRun(o.weapons[0].id, ACTS[act], o.blessings);
-  Object.assign(S, { act, asc: o.asc, level: o.level, startLevel: o.level, xp: o.xp, kills: o.kills, bosses: o.bosses,
+  Object.assign(S, { act, asc: o.asc, build: o.build, level: o.level, startLevel: o.level, xp: o.xp, kills: o.kills, bosses: o.bosses,
     relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: ['boss'],
     weapons: o.weapons.map(w => ({ id: w.id, level: w.level, evolved: w.evolved, t: 0.3 })) });
   S.hero.hp = maxHp();
@@ -316,7 +313,6 @@ function step(dt) {
   updateShots(dt);
   updateGroundEffects(dt);
   updateEnemies(dt);
-  updateSouls(dt);
   updateEffects(dt);
   S.enemies = S.enemies.filter(e => !e.dead);
   if (S.actDone && !S.over) return nextAct();
@@ -483,7 +479,15 @@ function updateEnemies(dt) {
         if (od < gap && od > 0.01) { const push = (gap - od) * 6 * dt; e.x += (ox / od) * push; e.y += (oy / od) * push; }
       }
     }
-    if (!e.faded && Math.hypot(h.x - e.x, h.y - e.y) < e.r + HERO.radius - 3) hurtHero(e.dmg);
+    if (!e.faded) {
+      const ax = e.x - h.x, ay = e.y - h.y, gap = Math.hypot(ax, ay), min = e.r + HERO.radius;
+      if (gap <= min + 1) {
+        hurtHero(e.dmg);
+        const k = min / (gap || 1);
+        if (e.boss) { h.x = e.x - ax * k; h.y = e.y - ay * k; fence(h); }
+        else { e.x = h.x + (gap ? ax * k : min); e.y = h.y + ay * k; }
+      }
+    }
   }
 }
 
@@ -560,33 +564,41 @@ function updateEffects(dt) {
 // ---------- Upgrade cards ----------
 // An evolution is always offered when one is ready. Weapons you own come up more often than new things.
 function rollChoices() {
-  const sure = [], pool = [];
-  for (const w of S.weapons) {
-    if (w.evolved) continue;
-    if (isMaxed(w)) sure.push({ kind: 'evolve', id: w.id });
-    else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight: 3.2 });
+  const from = S.choiceFrom, out = [], pool = [];
+  const relics = () => {
+    const room = Object.keys(S.relics).filter(id => !RELICS[id].hero).length < MAX_RELICS;
+    for (const id in RELICS) {
+      const level = S.relics[id] || 0;
+      if (!RELICS[id].hero && level < RELIC_MAX_LEVEL && (level || room)) pool.push({ kind: 'relic', id, level: level + 1, weight: 1 });
+    }
+  };
+  const weapon = (w, weight) => {
+    if (w.evolved) return;
+    if (isMaxed(w)) out.push({ kind: 'evolve', id: w.id });
+    else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight });
+  };
+  const extra = (id, weight = 1) => { const level = S.relics[id] || 0; if (level < RELICS[id].max) pool.push({ kind: 'relic', id, level: level + 1, weight }); };
+  if (from === 'boss') relics();
+  else if (from === 'chest') {
+    const builds = BUILDS[playing()];
+    if (!S.build) for (const id in builds) pool.push({ kind: 'build', id, weight: 1 });
+    else {
+      const tracks = builds[S.build][2];
+      if (tracks.reduce((n, id) => n + (S.relics[id] || 0), 0) >= 5 && !S.relics.bfinal) out.push({ kind: 'relic', id: 'bfinal', level: 1 });
+      tracks.forEach(id => { if (!RELICS[id].max) RELICS[id].max = 3; extra(id); });
+    }
+  } else {
+    weapon(S.weapons[0], 3);
+    ['lpow', 'lspd', 'lsize'].forEach(id => extra(id));
   }
-  for (const id in RELICS) if (RELICS[id].hero === playing() && (S.relics[id] || 0) < 3) pool.push({ kind: 'relic', id, level: (S.relics[id] || 0) + 1, weight: 2 });
-  if (S.weapons.length < MAX_WEAPONS)
-    for (const id of HERO_WEAPONS[playing()]) if (!S.weapons.some(w => w.id === id)) pool.push({ kind: 'weapon', id, level: 1, weight: 2 });
-  const slots = Object.keys(S.relics).filter(id => !RELICS[id].hero).length < MAX_RELICS;
-  for (const id in RELICS) {
-    if (RELICS[id].hero) continue;
-    const level = S.relics[id] || 0;
-    if (level < RELIC_MAX_LEVEL && (level || slots)) pool.push({ kind: 'relic', id, level: level + 1, weight: level ? 1.2 : 0.55 });
-  }
-  const out = sure.slice(0, 3);
+  if (!out.length && !pool.length) relics();
   while (out.length < 3 && pool.length) {
     let roll = Math.random() * pool.reduce((sum, c) => sum + c.weight, 0), i = 0;
     while (i < pool.length - 1 && (roll -= pool[i].weight) > 0) i++;
     out.push(pool.splice(i, 1)[0]);
   }
-  if (S.weapons.length === 1 && !out.some(c => c.kind === 'weapon' && c.id !== playing())) {
-    const id = pick(HERO_WEAPONS[playing()]);
-    out[out.length < 3 ? out.length : 2] = { kind: 'weapon', id, level: 1 };
-  }
   if (!out.length) out.push({ kind: 'heal' });
-  return out;
+  return out.slice(0, 3);
 }
 
 function reroll() {
@@ -599,6 +611,7 @@ function reroll() {
 function choose(c) {
   S.choices = null;
   if (c.kind === 'heal') heal(30);
+  else if (c.kind === 'build') S.build = c.id;
   else if (c.kind === 'relic') {
     S.relics[c.id] = c.level;
     if (c.id === 'heart') heal(RELICS.heart.per);

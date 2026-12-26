@@ -61,6 +61,7 @@ const WEAPONS = {
       const t = nearest(S.hero.x, S.hero.y, 520, 1)[0];
       if (!t) { w.t = 0.1; return; }
       const face = Math.atan2(t.y - S.hero.y, t.x - S.hero.x);
+      if (S.build === 'trapper') S.zones.push({ x: S.hero.x, y: S.hero.y, r: 40 * s.reach, maxR: 40 * s.reach, grow: 0, dps: s.dmg * 1.5, life: 5, pull: 0, source: 'crossbow', t: 0, tick: 0, seed: 1 });
       for (let i = 0; i < s.n; i++) shoot({ kind: 'bloom', source: 'crossbow', a: face + (i - (s.n - 1) / 2) * 0.12, speed: 620, r: 8 * s.reach, dmg: s.dmg, life: 1, pierce: s.pierce });
       sound('throw');
     },
@@ -154,6 +155,7 @@ const WEAPONS = {
       const targets = nearest(S.hero.x, S.hero.y, 360, 14);
       if (!targets.length) { w.t = 0.1; return; }
       if (playing() === 'storm' && S.charge >= 4) { S.charge = 0; s.dmg *= 2.5 + bonus('over'); }
+      if (S.build === 'static') S.blasts.push({ x: S.hero.x, y: S.hero.y, r: 120 * s.reach, t: 0, delay: 0.05, dmg: s.dmg, source: 'storm', color: '#a9b8ff' });
       for (let i = 0; i < s.n; i++) {
         let at = pick(targets), prev = null;
         const struck = new Set(), points = [{ x: S.hero.x, y: S.hero.y - 14 }];
@@ -345,14 +347,27 @@ function weaponStats(S, w) {
   for (let i = 0; i < w.level; i++) Object.assign(s, def.levels[i]);
   if (w.evolved) Object.assign(s, def.evo);
   const rage = 1 + bonus('martyr') * (1 - S.hero.hp / maxHp()), haste = 1 + bonus('haste');
-  const power = (1 + bonus('might')) * rage * (1 + S.level * 0.04);
+  const power = (1 + bonus('might')) * rage * (1 + S.level * 0.1);
   s.dmg *= power;
   if (s.loop) s.loop *= power;
   if (s.cd) s.cd /= haste;
   if (s.spin) s.spin *= haste;
   if (s.rate) s.rate /= haste;
   if (s.need) s.need /= haste;
-  s.reach = 1 + bonus('reach');
+  s.reach = 1 + bonus('reach') + 0.1 * bonus('lsize') + 0.25 * bonus('bsize') + 0.3 * bonus('bfinal');
+  s.dmg *= (1 + 0.12 * bonus('lpow') + 0.3 * bonus('bpow')) * (1 + 0.6 * bonus('bfinal'));
+  const fast = 1 + 0.08 * bonus('lspd') + 0.2 * bonus('bspd');
+  if (s.cd) s.cd /= fast;
+  if (s.spin) s.spin *= fast;
+  if (s.n) s.n += bonus('bnum') + 2 * bonus('bfinal');
+  const b = S.build;
+  if (b === 'swarm') { s.n += 2; s.dmg *= 0.7; }
+  if (b === 'volley') { s.n += 2; s.dmg *= 0.75; }
+  if (b === 'sniper') { s.dmg *= 3; s.cd *= 1.8; s.pierce += 20; s.reach *= 1.6; }
+  if (b === 'whirl') { s.n += 2; s.spin *= 1.4; }
+  if (b === 'great') { s.n = 1 + bonus('bnum') + bonus('bfinal'); s.size *= 2.4; s.dmg *= 3; }
+  if (b === 'chain') s.jumps += 3;
+  if (b === 'thunder') { s.jumps = 0; s.dmg *= 3.2; }
   if (w.id === 'bolt') s.n += bonus('tithe');
   if (w.id === 'crossbow') s.n += 2 * bonus('split');
   if (w.id === 'storm') s.jumps += 3 * bonus('arc');

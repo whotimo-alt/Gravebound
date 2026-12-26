@@ -125,9 +125,13 @@ function pips(level, max) { return `<span class="pips" aria-label="Level ${level
 
 function card(c, i) {
   if (c.kind === 'heal') return `<button data-pick="${i}"><em>Rest</em><strong>Mend wounds</strong><span>Recover 30 health</span></button>`;
+  if (c.kind === 'build') {
+    const [name, text] = BUILDS[S.weapons[0].id][c.id];
+    return `<button data-pick="${i}" class="c-hero">${icon(WEAPONS[S.weapons[0].id], 42)}<em>Choose your build</em><strong>${name}</strong><span>${text}</span></button>`;
+  }
   if (c.kind === 'relic') {
     const r = RELICS[c.id];
-    return `<button data-pick="${i}" class="${r.hero ? 'c-hero' : 'c-relic'}">${icon(r, 42)}<em>${r.hero ? 'Character card' : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, r.hero ? 3 : RELIC_MAX_LEVEL)}</button>`;
+    return `<button data-pick="${i}" class="${r.hero ? 'c-hero' : 'c-relic'}">${icon(r, 42)}<em>${r.hero ? r.label : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, r.hero ? r.max || 3 : RELIC_MAX_LEVEL)}</button>`;
   }
   const w = WEAPONS[c.id];
   if (c.kind === 'evolve') return `<button data-pick="${i}" class="evolve">${icon(w, 42)}<em>Evolve ${w.name}</em><strong>${w.evo.name}</strong><span>${w.evo.text}</span></button>`;

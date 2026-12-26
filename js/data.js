@@ -31,18 +31,18 @@ const HEROES = {
 };
 
 const RELICS = {
-  hex: { hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  wide: { hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  tithe: { hero: 'bolt', name: 'Twin Curse', per: 1, text: '+1 homing spirit', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  eye: { hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  long: { hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  split: { hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  guard: { hero: 'blades', name: 'Quick Guard', per: 1, text: 'Your block returns much faster', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  retort: { hero: 'blades', name: 'Retort', per: 1, text: 'A block blasts nearby enemies', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  vigor: { hero: 'blades', name: 'Oathbound', per: 1, text: '+40 max health', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  over: { hero: 'storm', name: 'Overcharge', per: 1, text: 'Charged strikes hit far harder', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  arc: { hero: 'storm', name: 'Long Arc', per: 1, text: 'Lightning jumps 3 more times', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  stun: { hero: 'storm', name: 'Thunderclap', per: 1, text: 'Lightning briefly stuns', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  hex: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  wide: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  tithe: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Twin Curse', per: 1, text: '+1 homing spirit', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  eye: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  long: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  split: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  guard: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Quick Guard', per: 1, text: 'Your block returns much faster', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  retort: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Retort', per: 1, text: 'A block blasts nearby enemies', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  vigor: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Oathbound', per: 1, text: '+40 max health', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  over: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Overcharge', per: 1, text: 'Charged strikes hit far harder', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  arc: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Long Arc', per: 1, text: 'Lightning jumps 3 more times', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  stun: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Thunderclap', per: 1, text: 'Lightning briefly stuns', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   heart: { name: "Saint's Heart", per: 25, text: '+25 max health, and heal that much now', color: '#e08a9a',
     icon: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>' },
   boots: { name: "Pilgrim's Boots", per: 0.1, text: '+10% move speed', color: '#7fae8b',
@@ -59,8 +59,6 @@ const RELICS = {
     icon: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' },
   martyr: { name: "Martyr's Nail", per: 0.16, text: 'The more hurt you are, the harder you hit: up to +16%', color: '#d08f5a',
     icon: '<path d="M7 4h10M12 4v13M10 14l2 7 2-7"/>' },
-  lode: { name: 'Lodestone', per: 0.3, text: '+30% soul pickup range', color: '#79c7c0',
-    icon: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4z"/>' },
   skull: { name: "Scholar's Skull", per: 0.1, text: 'Souls are worth 10% more', color: '#e8dcc0',
     icon: '<path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6zM9 20h6M9 11h1M14 11h1"/>' },
 };
@@ -74,7 +72,6 @@ const BLESSINGS = {
   haste:  { name: 'Fervour', per: 0.04, max: 5, text: 'Weapons work 4% faster' },
   reach:  { name: 'Long Arm', per: 0.04, max: 5, text: '+4% weapon size and range' },
   ward:   { name: 'Thick Skin', per: 0.04, max: 5, text: 'Take 4% less damage' },
-  lode:   { name: 'Beckoning', per: 0.12, max: 5, text: '+12% soul pickup range' },
   head:   { name: 'Early Rites', per: 1, max: 3, price: 2, text: 'Start each run with 1 free upgrade', color: '#7fe0d0', icon: '<path d="M12 20V5M6 11l6-6 6 6"/>' },
   reroll: { name: 'Second Thoughts', per: 1, max: 3, price: 2, text: 'Swap the cards you are offered, once per run', color: '#a9b8ff', icon: '<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>' },
   dawn:   { name: 'Second Dawn', per: 1, max: 1, price: 8, text: 'Rise once per run with half your health', color: '#ffd36a', icon: '<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 3v5M4 9l2 2M20 9l-2 2"/>' },
@@ -133,10 +130,25 @@ const enemyDmgScale = m => 1 + m * 0.15;
 const spawnPerSecond = m => 2.1 + m * 1.7 + m * m * 0.15;
 const MAX_ENEMIES = 320;
 
-const xpNeeded = level => Math.round(4 + level * 3.4 + Math.pow(level, 1.5));
 
 // Chests: how often they appear, and how many of them mend you instead of offering upgrades.
 const CHEST = { first: 20, every: [28, 42], most: 3, healChance: 0.4, heals: 0.4 };
 
 // Grave coins earned by a run.
 const coinsFor = run => Math.round(run.kills / 14 + run.bosses * 12 + (run.over === 'won' ? 35 + run.stage * 20 : 0));
+
+// Levels are rarer than before, about four or five in each act.
+function xpNeeded(level) { return 40 + level * 26; }
+
+// Three builds for each character's weapon: name, description, its three chest upgrades.
+const BUILDS = {
+  bolt: { plague: ['Plague', 'Curse bursts pass the curse on.', ['wide', 'hex', 'bspd']], blast: ['Explosion', 'Death bursts are far stronger.', ['hex', 'wide', 'bpow']], swarm: ['Swarm', 'Many small spirits.', ['bnum', 'bspd', 'bpow']] },
+  crossbow: { volley: ['Volley', 'A wide spread of lighter bolts.', ['split', 'bspd', 'bpow']], sniper: ['Sniper', 'Slow, huge shots that pierce.', ['long', 'eye', 'bpow']], trapper: ['Trapper', 'Each shot also drops a trap.', ['bsize', 'bpow', 'bspd']] },
+  blades: { whirl: ['Whirlwind', 'More and faster blades.', ['bnum', 'bspd', 'bpow']], great: ['Greatsword', 'One giant, heavy blade.', ['bsize', 'bpow', 'bspd']], guardian: ['Guardian', 'Your block strikes back.', ['guard', 'retort', 'vigor']] },
+  storm: { chain: ['Chain', 'Lightning jumps much further.', ['arc', 'bnum', 'bspd']], thunder: ['Thunder', 'One enormous strike.', ['over', 'bpow', 'bnum']], static: ['Static', 'A shocking aura around you.', ['stun', 'bsize', 'bpow']] },
+};
+for (const [id, name, text, max, label] of [
+  ['lpow', 'Honed Edge', '+12% weapon damage', 5, 'Basic power'], ['lspd', 'Quick Hands', 'Weapon works 8% faster', 5, 'Basic power'], ['lsize', 'Long Reach', '+10% weapon size', 5, 'Basic power'],
+  ['bpow', 'Brutal Craft', '+30% weapon damage', 3, 'Build upgrade'], ['bspd', 'Frenzy', 'Weapon works 20% faster', 3, 'Build upgrade'], ['bsize', 'Grand Design', '+25% weapon size', 3, 'Build upgrade'],
+  ['bnum', 'Multiply', '+1 projectile, blade or strike', 3, 'Build upgrade'], ['bfinal', 'Final Form', 'Your weapon transforms: much stronger, bigger and more of it', 1, 'Final form'],
+]) RELICS[id] = { label: 'Build upgrade', max: 3, hero: 'any', name, text, max, label, per: 1, color: '#c9a7ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' };
