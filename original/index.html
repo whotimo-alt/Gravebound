@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gravebound: Original</title>
+<meta name="description" content="A dark fantasy survivor game. Five stages, ten strange weapons, one queen.">
+<meta name="theme-color" content="#11181b">
+<!-- Runs fullscreen when added to the Home Screen on iPhone and iPad -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gravebound">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div class="bar xp"><div id="xp"></div></div>
+  <div class="top"><span id="level"></span><span id="time"></span><span id="kills"></span></div>
+  <div id="boss" hidden><span id="bossName"></span><div class="bar"><div id="bossHp"></div></div></div>
+  <div id="build"></div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+</div>
+<div id="stick" hidden><div id="knob"></div></div>
+<div id="overlay"><div id="panel"></div></div>
+<script src="js/data.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

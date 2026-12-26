@@ -43,6 +43,7 @@ The address appears on that page after a minute or two.
 | `js/render.js` | All drawing |
 | `js/sound.js` | Sound effects |
 | `js/ui.js` | Menus, saved progress, controls and the main loop |
+| `original/` | Original mode: the first version of the game, with its own copy of these files and its own saved progress |
 | `tools/bot.js` | A bot that plays the campaign, for testing balance |
 | `tools/serve.ps1` | A small local web server for Windows, at `http://localhost:8123` |
 
