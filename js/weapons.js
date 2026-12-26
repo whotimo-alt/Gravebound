@@ -363,12 +363,12 @@ function weaponStats(S, w) {
 for (const [id, name, color, kind, b, text] of [
   ['venom', 'Grave Venom', '#9ccf5a', 'zone', { n: 1, dmg: 16, cd: 2.2, r: 60 }, 'Throws pools of poison.'],
   ['hexnova', 'Black Sabbath', '#b58cff', 'nova', { n: 1, dmg: 24, cd: 2.4, r: 105 }, 'A ring of curses bursts around you.'],
-  ['knives', 'Skinning Knives', '#dfe6ea', 'fan', { n: 3, dmg: 9, cd: 0.8, r: 7 }, 'A quick spread of knives.'],
+  ['traps', 'Bear Traps', '#b08d6a', 'trap', { n: 1, dmg: 30, cd: 1.6, r: 34 }, 'Leaves biting traps where you walk.'],
   ['rain', 'Arrow Rain', '#e3b85a', 'strike', { n: 3, dmg: 22, cd: 1.8, r: 42 }, 'Arrows fall on enemies nearby.'],
   ['cleave', 'Oath Cleaver', '#f0f0f0', 'nova', { n: 1, dmg: 17, cd: 0.9, r: 78 }, 'A fast, short sweep.'],
   ['quake', 'Shield Quake', '#c9a27a', 'nova', { n: 1, dmg: 34, cd: 3.2, r: 135 }, 'A slow slam that throws enemies back.'],
-  ['orb', 'Ball Lightning', '#8fd8ff', 'strike', { n: 1, dmg: 20, cd: 0.7, r: 36 }, 'Small, rapid thunderbolts.'],
-  ['sky', 'Wrath of Sky', '#fff08a', 'strike', { n: 2, dmg: 42, cd: 2.6, r: 66 }, 'Huge bolts strike at random.'],
+  ['orb', 'Ball Lightning', '#8fd8ff', 'orbit', { n: 1, dmg: 16, cd: 1, r: 22 }, 'A slow, wide-circling ball of lightning.'],
+  ['sky', 'Storm Breath', '#fff08a', 'fan', { n: 5, dmg: 14, cd: 1.7, r: 12 }, 'A short gust that sprays the enemies in front.'],
   ['field', 'Static Field', '#a9b8ff', 'nova', { n: 1, dmg: 8, cd: 0.5, r: 72 }, 'Crackling air burns what comes close.'],
 ]) {
   const up = (k, extra, note) => ({ dmg: Math.round(b.dmg * k), ...extra, note });
@@ -378,8 +378,18 @@ for (const [id, name, color, kind, b, text] of [
       up(1.7, { cd: b.cd * 0.85 }, 'Stronger and faster'), up(2.1, { n: b.n + 1 }, '+1 and more damage')],
     evo: { name: name + ' Ascended', text: 'Far stronger, bigger and faster.', dmg: b.dmg * 3, n: b.n + 2, r: b.r * 1.35, cd: b.cd * 0.75 },
     update(S, w, s, dt) {
+      if (kind === 'orbit') {
+        w.angle = (w.angle || 0) + 2 * dt;
+        for (let i = 0; i < s.n; i++) {
+          const a = w.angle + i * TAU / s.n, x = S.hero.x + Math.cos(a) * 130 * s.reach, y = S.hero.y + Math.sin(a) * 130 * s.reach;
+          area(x, y, s.r * s.reach, e => { if ((e.orbUntil || 0) <= S.time) { e.orbUntil = S.time + 0.4; damage(e, s.dmg, 0, 0, 0, id); } });
+          S.fx.push({ kind: 'ring', x, y, r: s.r * s.reach, t: 0, life: 0.05, color, fill: true });
+        }
+        return;
+      }
       if (!ready(w, s, dt)) return;
       const h = S.hero, r = s.r * s.reach, near = nearest(h.x, h.y, 380, 12);
+      if (kind === 'trap') { for (let i = 0; i < s.n; i++) S.zones.push({ x: h.x + rand(-30, 30) * i, y: h.y + rand(-30, 30) * i, r, maxR: r, grow: 0, dps: s.dmg, life: 5, pull: 0, source: id, t: 0, tick: 0, seed: i }); return; }
       if (!near.length) { w.t = 0.1; return; }
       if (kind === 'nova') {
         for (let i = 0; i < s.n; i++) S.blasts.push({ x: h.x, y: h.y, r: r * (1 + i * 0.3), t: 0, delay: 0.05 + i * 0.18, dmg: s.dmg, source: id, color });

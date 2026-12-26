@@ -2,21 +2,21 @@
 
 const MAX_WEAPONS = 3;
 // A stage is a walled path of areas, walked from left to right.
-const PATH = { area: 900, areas: 6, half: 430, start: -220, dark: 20 };
+const PATH = { area: 900, areas: 6, half: 750, start: -220, dark: 20 };
 PATH.end = PATH.area * PATH.areas;
 const areaAt = x => Math.max(0, Math.min(PATH.areas - 1, Math.floor(x / PATH.area)));
 const inside = p => p.x > PATH.start && p.x < PATH.end && Math.abs(p.y) < PATH.half;
 // The extra weapons only this character can find. A run holds two of them.
 const HERO_WEAPONS = {
   bolt: ['flask', 'bloom', 'venom', 'hexnova'],
-  crossbow: ['spear', 'thread', 'knives', 'rain'],
+  crossbow: ['spear', 'thread', 'traps', 'rain'],
   blades: ['bell', 'shadow', 'cleave', 'quake'],
   storm: ['frost', 'orb', 'sky', 'field'],
 };
 const MAX_RELICS = 6;
 const RELIC_MAX_LEVEL = 5;
 
-const HERO = { hp: 100, speed: 165, radius: 13, magnet: 110, hurtCooldown: 0.5 };
+const HERO = { hp: 100, speed: 190, radius: 13, magnet: 110, hurtCooldown: 0.5 };
 
 // Relics are found during a run and lost after it. `per` is the gain per level.
 // Each character is named by their starting weapon.

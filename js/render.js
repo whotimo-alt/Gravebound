@@ -358,6 +358,7 @@ function drawPath() {
   ctx.beginPath();
   for (let i = 1; i < PATH.areas; i++) { ctx.moveTo(i * PATH.area, top); ctx.lineTo(i * PATH.area, bottom); }
   ctx.stroke(); ctx.setLineDash([]);
+  if (!S.gate) { ctx.fillStyle = '#e0606c'; ctx.fillRect(PATH.area * 3 - 6, top, 12, bottom - top); }
   if (S.dark > PATH.start) {
     ctx.fillStyle = 'rgba(70,10,60,.75)'; ctx.fillRect(PATH.start, top, S.dark - PATH.start, bottom - top);
     ctx.fillStyle = '#d0508c'; ctx.fillRect(S.dark - 4, top, 8, bottom - top);

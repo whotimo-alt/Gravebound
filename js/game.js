@@ -13,7 +13,7 @@ function newRun(weaponId, stage = 0, blessings = {}) {
   S = {
     stage, blessings: { ...blessings },
     area: 0, dark: -650,
-    orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
+    gate: false, orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
     pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'chest', 'boss' or 'head'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
@@ -112,6 +112,7 @@ function kill(e) {
   if (!e.boss && Math.random() < (e.heavy ? 1 : 0.015)) S.orbs.push({ x: e.x, y: e.y });
   if (e.boss) {
     S.bosses++;
+    if (e.elite) S.gate = true;
     S.boss = null;
     S.shake = 0.6;
     sound('boss');
@@ -125,7 +126,7 @@ function kill(e) {
   if (d && d.split) for (let i = 0; i < 3; i++) spawn(d.split, { x: e.x + rand(-14, 14), y: e.y + rand(-14, 14) });
   if (d && d.explode) S.blasts.push({ x: e.x, y: e.y, r: d.explode, t: 0, delay: 0.75, dmg: e.maxHp * 1.2, source: 'world', hurts: e.dmg * 1.5, color: '#ff9a4a' });
   for (const w of S.weapons) if (WEAPONS[w.id].onKill) WEAPONS[w.id].onKill(S, w, weaponStats(S, w), e);
-  dropSoul(e.x, e.y, e.xp);
+  dropSoul(e.x, e.y, S.level >= 5 + 4 * (e.area ?? 5) ? e.xp * 0.05 : e.xp);
 }
 
 function dropSoul(x, y, value) {
@@ -190,7 +191,7 @@ function updatePath(dt) {
   if (here > S.area) {
     S.area = here;
     S.texts.push({ x: h.x, y: h.y - 70, v: `Area ${here + 1} of ${PATH.areas}: the dead grow stronger`, t: 0, color: '#ffd36a' });
-    if (here % 2) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-300, 300), born: S.time }));
+    if (here % 2) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-600, 600), born: S.time }));
   }
   if (S.time > 8 && !S.boss) S.dark = Math.min(PATH.end - 900, S.dark + PATH.dark * dt);
   S.dark = Math.max(S.dark, Math.min(PATH.end - 900, h.x - 800));
@@ -199,14 +200,14 @@ function updatePath(dt) {
 
 function spawn(type, at = edgePoint()) {
   if (S.enemies.length >= MAX_ENEMIES) return;
-  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * enemyHpScale(m) * stage().power * (1 + 0.45 * areaAt(at.x));
-  S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * rand(0.88, 1.12),
-    dmg: d.dmg * enemyDmgScale(m) * (1 + S.stage * 0.22) * (1 + 0.2 * areaAt(at.x)), xp: d.xp, heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
+  const d = ENEMIES[type], m = S.time / 60, hp = d.hp * enemyHpScale(m) * stage().power * 1.6 ** areaAt(at.x);
+  S.enemies.push({ type, x: at.x, y: at.y, r: d.r, hp, maxHp: hp, speed: d.speed * rand(0.88, 1.12) * (1 + 0.07 * areaAt(at.x)),
+    dmg: d.dmg * enemyDmgScale(m) * (1 + S.stage * 0.22) * 1.35 ** areaAt(at.x), xp: d.xp * 0.7 * (1 + 0.8 * areaAt(at.x)), area: areaAt(at.x), heavy: d.heavy, kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0,
     wobble: rand(0, TAU), actAt: S.time + rand(1.5, 3.5) });
 }
 
 function spawnBoss(def) {
-  const e = { type: 'boss', boss: true, ...def, ...edgePoint(), maxHp: def.hp, final: def === stage().bosses.at(-1), xp: 25, heavy: true,
+  const e = { type: 'boss', boss: true, ...def, ...edgePoint(), maxHp: def.hp, final: !!def.final, xp: 25, heavy: true,
     kx: 0, ky: 0, flash: 0, slow: 0, slowUntil: 0, wobble: 0, state: 'chase', stateUntil: S.time + 3.5, turn: 0 };
   S.enemies.push(e);
   S.boss = e;
@@ -215,7 +216,16 @@ function spawnBoss(def) {
 
 function updateSpawns(dt) {
   const st = stage();
-  if (S.nextBoss < st.bosses.length && S.area >= Math.ceil((S.nextBoss + 1) * PATH.areas / st.bosses.length) - 1 && !S.boss) spawnBoss(st.bosses[S.nextBoss++]);
+  const first = st.bosses[0];
+  if (S.nextBoss === 0 && S.area >= 2 && !S.boss) {
+    S.nextBoss = 1;
+    spawnBoss({ name: 'Gate Warden', look: first.look, hp: first.hp * 0.8, speed: first.speed * 1.15, r: 26, dmg: first.dmg, moves: ['charge', 'ring'], elite: true, summon: first.summon });
+  }
+  if (S.nextBoss === 1 && S.gate && S.area >= PATH.areas - 1 && !S.boss) {
+    S.nextBoss = 2;
+    const last = st.bosses.at(-1);
+    spawnBoss({ ...last, final: true, moves: ['rain', ...last.moves.filter(m => m !== 'rain'), 'rain'] });
+  }
 
   // Spawns ease off during boss fights so the boss stays readable.
   S.spawnDebt += spawnPerSecond(S.time / 60) * (1 + S.stage * 0.1) * (S.boss ? 0.55 : 1 + S.area * 0.15) * dt;
@@ -304,6 +314,7 @@ function updateHero(dt) {
     h.x += input.x * k * speed * dt;
     h.y += input.y * k * speed * dt;
     fence(h);
+    if (!S.gate) h.x = Math.min(h.x, PATH.area * 3 - 20);
     h.fx = input.x / len; h.fy = input.y / len;
     S.charge += dt;
     if (Math.abs(input.x) > 0.1) h.flip = Math.sign(input.x);
