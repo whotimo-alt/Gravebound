@@ -114,3 +114,8 @@ button { border-radius: 14px; }
 .map { gap: 12px; }
 .map button, .starters button, .shop button, .cards button { box-shadow: 0 4px 14px #0004; }
 .actions button { min-width: 140px; }
+
+.cards button.c-relic { background: #3a2f16; border-color: #e0b65c; }
+.cards button.c-basic { background: #3a1c20; border-color: #e0606c; }
+.cards button.c-extra { background: #172c42; border-color: #5fa8e8; }
+.cards button.c-hero { background: #2c1f42; border-color: #a983e8; }
