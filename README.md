@@ -47,4 +47,4 @@ The address appears on that page after a minute or two.
 | `tools/bot.js` | A bot that plays the campaign, for testing balance |
 | `tools/serve.ps1` | A small local web server for Windows, at `http://localhost:8123` |
 
-To add a weapon, copy an entry in `js/weapons.js` and change it. It then appears in the game on its own.
+To add an extra weapon, copy an entry in `js/weapons.js`, add its id to `HERO_WEAPONS` in `js/data.js`, and give it two builds in `EXTRA_BUILDS`.

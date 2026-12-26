@@ -123,3 +123,5 @@ button { border-radius: 14px; }
 
 #panel h1, #panel h2 { text-shadow: 0 3px 14px #000c; letter-spacing: .02em; }
 .cards button, .starters button, .menu button.main { background-image: linear-gradient(160deg, #ffffff12, #0000 55%); }
+.carried { list-style: none; margin: 0 auto 18px; padding: 0; display: grid; gap: 6px; justify-content: center; }
+.carried li { display: flex; align-items: center; gap: 8px; }
