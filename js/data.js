@@ -1,6 +1,8 @@
 // Tuning numbers for everything except weapons. Change these to rebalance the game.
 
-// Weapons you can carry in each act, counting the starting one. Every act opens with a choice of a new extra weapon.
+// What the player sees: the weapon (chosen with the character, upgraded in chests), abilities and power ups (from
+// level-ups) and relics (from bosses). In the code, abilities are the entries of S.weapons after the first.
+// Slots in each act, counting the weapon. Every act opens room for one more ability.
 const ACT_WEAPONS = [2, 3, 4];
 // A full run is three acts, using these stages in order.
 const ACTS = [0, 2, 4];
@@ -11,14 +13,19 @@ PATH.end = PATH.area * PATH.areas;
 const areaAt = x => Math.max(0, Math.min(PATH.areas - 1, Math.floor(x / PATH.area)));
 const inside = p => p.x > PATH.start && p.x < PATH.end && Math.abs(p.y) < PATH.half;
 // How tough enemies are in each act. The area numbers multiply once for every area you walk.
-const ACT_FOES = { hp: [1, 3, 6], hpPerArea: [1.34, 1.58, 1.67], dmg: [0.92, 1.4, 1.75], dmgPerArea: [1.2, 1.3, 1.34], bossHp: [0.85, 4, 9] };
-// The extra weapons that suit each character. If fewer than three are left to choose from, others fill the gap.
+const ACT_FOES = { hp: [1.05, 3.2, 6.5], hpPerArea: [1.34, 1.58, 1.67], dmg: [1, 1.55, 1.95], dmgPerArea: [1.2, 1.3, 1.34], bossHp: [0.95, 4.4, 10] };
+// The abilities that suit each character. If fewer than three are left to choose from, others fill the gap.
 const HERO_WEAPONS = {
   bolt: ['flask', 'bloom', 'venom', 'hexnova'],
   crossbow: ['spear', 'thread', 'traps', 'rain'],
   blades: ['bell', 'shadow', 'cleave', 'quake'],
   storm: ['frost', 'orb', 'sky', 'field'],
 };
+// Reaching this level offers the three builds of the weapon.
+const WEAPON_BUILD_LEVEL = 3;
+// A chest waits near the start of each of these areas, counting from 0.
+const CHEST_AREAS = [1, 2, 4, 5];
+const POWER_UPS = ['lpow', 'lspd', 'lsize'];
 const MAX_RELICS = 6;
 const RELIC_MAX_LEVEL = 5;
 
@@ -34,18 +41,18 @@ const HEROES = {
 };
 
 const RELICS = {
-  hex: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  wide: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  tithe: { label: 'Build upgrade', max: 3, hero: 'bolt', name: 'Twin Curse', per: 1, text: '+1 homing spirit', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  eye: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  long: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  split: { label: 'Build upgrade', max: 3, hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  guard: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Quick Guard', per: 1, text: 'Your block returns much faster', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  retort: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Retort', per: 1, text: 'A block blasts nearby enemies', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  vigor: { label: 'Build upgrade', max: 3, hero: 'blades', name: 'Oathbound', per: 1, text: '+40 max health', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  over: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Overcharge', per: 1, text: 'Charged strikes hit far harder', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  arc: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Long Arc', per: 1, text: 'Lightning jumps 3 more times', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
-  stun: { label: 'Build upgrade', max: 3, hero: 'storm', name: 'Thunderclap', per: 1, text: 'Lightning briefly stuns', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  hex: { label: 'Weapon upgrade', max: 3, hero: 'bolt', name: 'Deep Hex', per: 1, text: 'Curse bursts deal double damage', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  wide: { label: 'Weapon upgrade', max: 3, hero: 'bolt', name: 'Spreading Hex', per: 1, text: 'Curse bursts are 60% wider', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  tithe: { label: 'Weapon upgrade', max: 3, hero: 'bolt', name: 'Twin Curse', per: 1, text: '+1 homing spirit', color: '#7fe0d0', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  eye: { label: 'Weapon upgrade', max: 3, hero: 'crossbow', name: 'Deadeye', per: 1, text: '+20% chance of a 2.5x strike', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  long: { label: 'Weapon upgrade', max: 3, hero: 'crossbow', name: 'Longshot', per: 1, text: 'Double your distance bonus', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  split: { label: 'Weapon upgrade', max: 3, hero: 'crossbow', name: 'Split Bolts', per: 1, text: '+2 crossbow bolts', color: '#d9c27a', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  guard: { label: 'Weapon upgrade', max: 3, hero: 'blades', name: 'Quick Guard', per: 1, text: 'Your block returns much faster', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  retort: { label: 'Weapon upgrade', max: 3, hero: 'blades', name: 'Retort', per: 1, text: 'A block blasts nearby enemies', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  vigor: { label: 'Weapon upgrade', max: 3, hero: 'blades', name: 'Oathbound', per: 1, text: '+40 max health', color: '#cfd8dc', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  over: { label: 'Weapon upgrade', max: 3, hero: 'storm', name: 'Overcharge', per: 1, text: 'Charged strikes hit far harder', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  arc: { label: 'Weapon upgrade', max: 3, hero: 'storm', name: 'Long Arc', per: 1, text: 'Lightning jumps 3 more times', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
+  stun: { label: 'Weapon upgrade', max: 3, hero: 'storm', name: 'Thunderclap', per: 1, text: 'Lightning briefly stuns', color: '#a9b8ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' },
   heart: { name: "Saint's Heart", per: 25, text: '+25 max health, and heal that much now', color: '#e08a9a',
     icon: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>' },
   boots: { name: "Pilgrim's Boots", per: 0.1, text: '+10% move speed', color: '#7fae8b',
@@ -75,7 +82,7 @@ const BLESSINGS = {
   haste:  { name: 'Fervour', per: 0.04, max: 5, text: 'Weapons work 4% faster' },
   reach:  { name: 'Long Arm', per: 0.04, max: 5, text: '+4% weapon size and range' },
   ward:   { name: 'Thick Skin', per: 0.04, max: 5, text: 'Take 4% less damage' },
-  head:   { name: 'Early Rites', per: 1, max: 3, price: 2, text: 'Start each run with 1 free upgrade', color: '#7fe0d0', icon: '<path d="M12 20V5M6 11l6-6 6 6"/>' },
+  head:   { name: 'Early Rites', per: 1, max: 3, price: 2, text: 'Start each run with 1 random power up', color: '#7fe0d0', icon: '<path d="M12 20V5M6 11l6-6 6 6"/>' },
   reroll: { name: 'Second Thoughts', per: 1, max: 3, price: 2, text: 'Swap the cards you are offered, once per run', color: '#a9b8ff', icon: '<path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5"/>' },
   dawn:   { name: 'Second Dawn', per: 1, max: 1, price: 8, text: 'Rise once per run with half your health', color: '#ffd36a', icon: '<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 3v5M4 9l2 2M20 9l-2 2"/>' },
 };
@@ -128,7 +135,8 @@ const STAGES = [
 ];
 
 // Curves, by minutes survived in the current stage.
-const enemyHpScale = m => 1 + m * 0.5 + m * m * 0.24;
+// Health stops growing after five minutes, so a slow act can still be won.
+const enemyHpScale = m => { m = Math.min(m, 5); return 1 + m * 0.5 + m * m * 0.24; };
 const enemyDmgScale = m => 1 + m * 0.15;
 const spawnPerSecond = m => 2.1 + m * 1.7 + m * m * 0.15;
 const MAX_ENEMIES = 320;
@@ -153,12 +161,12 @@ const BUILDS = {
   storm: { chain: ['Chain', 'Lightning jumps much further.', ['arc', 'bnum', 'bspd']], thunder: ['Thunder', 'One enormous strike.', ['over', 'bpow', 'bnum']], static: ['Static', 'A shocking aura around you.', ['stun', 'bsize', 'bpow']] },
 };
 for (const [id, name, text, max, label] of [
-  ['lpow', 'Honed Edge', '+12% weapon damage', 5, 'Basic power'], ['lspd', 'Quick Hands', 'Weapon works 8% faster', 5, 'Basic power'], ['lsize', 'Long Reach', '+10% weapon size', 5, 'Basic power'],
-  ['bpow', 'Brutal Craft', '+30% weapon damage', 3, 'Build upgrade'], ['bspd', 'Frenzy', 'Weapon works 20% faster', 3, 'Build upgrade'], ['bsize', 'Grand Design', '+25% weapon size', 3, 'Build upgrade'],
-  ['bnum', 'Multiply', '+1 projectile, blade or strike', 3, 'Build upgrade'], ['bfinal', 'Final Form', 'Your weapon transforms: much stronger, bigger and more of it', 1, 'Final form'],
-]) RELICS[id] = { label: 'Build upgrade', max: 3, hero: 'any', name, text, max, label, per: 1, color: '#c9a7ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' };
+  ['lpow', 'Honed Edge', 'Weapon and abilities deal 12% more damage', 5, 'Power up'], ['lspd', 'Quick Hands', 'Weapon and abilities work 8% faster', 5, 'Power up'], ['lsize', 'Long Reach', 'Weapon and abilities reach 10% further', 5, 'Power up'],
+  ['bpow', 'Brutal Craft', '+30% weapon damage', 3, 'Weapon upgrade'], ['bspd', 'Frenzy', 'Weapon works 20% faster', 3, 'Weapon upgrade'], ['bsize', 'Grand Design', '+25% weapon size', 3, 'Weapon upgrade'],
+  ['bnum', 'Multiply', '+1 projectile, blade or strike', 3, 'Weapon upgrade'], ['bfinal', 'Final Form', 'Your weapon transforms: much stronger, bigger and more of it', 1, 'Weapon final form'],
+]) RELICS[id] = { label: 'Weapon upgrade', max: 3, hero: 'any', name, text, max, label, per: 1, color: '#c9a7ff', icon: '<path d="M12 3l8 9-8 9-8-9z"/>' };
 
-// Every extra weapon has two builds, picked when you take it: one fights up close, the other from afar.
+// Every ability has two builds, offered at the level-up after you take it: one fights up close, the other from afar.
 // Each row: name, close or long range, description, numbers to multiply, and settings its update() reads.
 const EXTRA_BUILDS = {
   flask: { hearth: ['Hearthfire', 'Close', 'Fire pours out at your own feet, wide and very hot.', { dmg: 2, radius: 1.3, life: 0.45 }, { own: true }],

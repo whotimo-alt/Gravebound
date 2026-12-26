@@ -16,18 +16,17 @@ function newRun(weaponId, stage = 0, blessings = {}) {
     gate: false, orbs: [], guardAt: 0, charge: 0, shrineAt: 60, shrine: null,
     build: null, act: 0, asc: 0, startLevel: 1, actDone: false,
     time: 0, level: 1, xp: 0, kills: 0, bosses: 0, over: null,
-    pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'extra', 'extraBuild', 'level', 'chest', 'boss' or 'head'
+    pending: [], choices: null, choiceFrom: null,      // why cards are shown: 'level', 'build', 'chest' or 'boss'
     hero: { x: 0, y: 0, hp: HERO.hp, fx: 1, fy: 0, flip: 1, safeUntil: 0, moving: false },
     weapons: [{ id: weaponId, level: 1, evolved: false, t: 0.3 }],
     relics: {}, dealt: {}, trail: [], trailAt: 0,
-    enemies: [], shots: [], enemyShots: [], lobs: [], zones: [], wires: [], blasts: [], gems: [], chests: [{ x: 420, y: 0, born: 0 }], fx: [], texts: [],
+    enemies: [], shots: [], enemyShots: [], lobs: [], zones: [], wires: [], blasts: [], gems: [], chests: [], fx: [], texts: [],
     spawnDebt: 0, nextBoss: 0, nextSwarm: 50, nextChest: CHEST.first, nextErupt: 8, boss: null, shake: 0,
   };
   S.hero.hp = maxHp();
   S.rerolls = bonus('reroll');
   S.revives = bonus('dawn');
-  S.pending.push('extra');
-  for (let i = 0; i < bonus('head'); i++) S.pending.push('head');
+  for (let i = 0; i < bonus('head'); i++) { const id = pick(POWER_UPS); S.relics[id] = (S.relics[id] || 0) + 1; }
   grid.clear();
   return S;
 }
@@ -118,7 +117,7 @@ function kill(e) {
     S.boss = null;
     S.shake = 0.6;
     sound('boss');
-    if (e.final) { if (S.act >= ACTS.length - 1) return finish('won'); S.actDone = true; return; }
+    if (e.final) { if (S.act >= ACTS.length - 1) return finish('won'); S.actDone = true; S.pending.push('boss'); S.hero.safeUntil = S.time + 1; return; }
     // Boss reward: a free pick, a heal, and every soul on the ground flies to you.
     S.pending.push('boss');
     heal((maxHp() - S.hero.hp) / 2);
@@ -193,7 +192,7 @@ function updatePath(dt) {
   if (here > S.area) {
     S.area = here;
     S.texts.push({ x: h.x, y: h.y - 70, v: `Area ${here + 1} of ${PATH.areas}: the dead grow stronger`, t: 0, color: '#ffd36a' });
-    if (here === 2 || here === 4) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-600, 600), born: S.time }));
+    if (CHEST_AREAS.includes(here)) S.chests.push(fence({ x: h.x + rand(350, 600), y: rand(-600, 600), born: S.time }));
   }
 }
 
@@ -293,10 +292,10 @@ function nextAct() {
   const o = S, act = o.act + 1;
   newRun(o.weapons[0].id, ACTS[act], o.blessings);
   Object.assign(S, { act, asc: o.asc, build: o.build, level: o.level, startLevel: o.level, xp: o.xp, kills: o.kills, bosses: o.bosses,
-    relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: ['extra', 'boss'],
+    relics: o.relics, dealt: o.dealt, rerolls: o.rerolls, revives: o.revives, pending: [],
     weapons: o.weapons.map(w => ({ id: w.id, level: w.level, evolved: w.evolved, build: w.build, t: 0.3 })) });
   S.hero.hp = maxHp();
-  S.texts.push({ x: 0, y: -70, v: `Act ${act + 1}: ${stage().name}`, t: 0, color: '#ffd36a' });
+  S.texts.push({ x: 0, y: -70, v: `Act ${act + 1}: ${stage().name}`, t: 0, color: '#ffd36a' }, { x: 0, y: -40, v: 'Level up to learn a new ability', t: 0, color: '#8cc4f5' });
 }
 
 // ---------- One frame ----------
@@ -316,8 +315,8 @@ function step(dt) {
   updateEnemies(dt);
   updateEffects(dt);
   S.enemies = S.enemies.filter(e => !e.dead);
-  if (S.actDone && !S.over) return nextAct();
   if (S.pending.length && !S.over) { S.choiceFrom = S.pending.shift(); S.choices = rollChoices(); }
+  else if (S.actDone && !S.over) nextAct();
 }
 
 function updateHero(dt) {
@@ -553,7 +552,7 @@ function updateSouls(dt) {
 function gainXp(value) {
   S.xp += value;
   sound('soul');
-  while (S.xp >= xpNeeded(S.level)) { S.xp -= xpNeeded(S.level); S.level++; S.pending.push('level'); }
+  while (S.xp >= xpNeeded(S.level)) { S.xp -= xpNeeded(S.level); S.level++; S.pending.push(S.level === WEAPON_BUILD_LEVEL ? 'build' : 'level'); }
 }
 
 function updateEffects(dt) {
@@ -567,60 +566,55 @@ function updateEffects(dt) {
 }
 
 // ---------- Upgrade cards ----------
-// An evolution is always offered when one is ready. Weapons you own come up more often than new things.
+// Each source has its own kind of card: level-ups give abilities and power ups, chests upgrade the weapon,
+// bosses give relics, and reaching WEAPON_BUILD_LEVEL offers the weapon's builds.
 function rollChoices() {
-  const from = S.choiceFrom, out = [], pool = [];
+  const from = S.choiceFrom, abilities = S.weapons.slice(1);
+  const mix = list => { const left = [...list], out = []; while (left.length) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]); return out; };
+  const track = ids => mix(ids.filter(id => (S.relics[id] || 0) < RELICS[id].max).map(id => ({ kind: 'relic', id, level: (S.relics[id] || 0) + 1 })));
+  const grow = w => w.evolved ? [] : [isMaxed(w) ? { kind: 'evolve', id: w.id } : { kind: 'weapon', id: w.id, level: w.level + 1 }];
   const relics = () => {
     const room = Object.keys(S.relics).filter(id => !RELICS[id].hero).length < MAX_RELICS;
-    for (const id in RELICS) {
-      const level = S.relics[id] || 0;
-      if (!RELICS[id].hero && level < RELIC_MAX_LEVEL && (level || room)) pool.push({ kind: 'relic', id, level: level + 1, weight: 1 });
-    }
+    return mix(Object.keys(RELICS).filter(id => !RELICS[id].hero && (S.relics[id] || 0) < RELIC_MAX_LEVEL && (S.relics[id] || room))
+      .map(id => ({ kind: 'relic', id, level: (S.relics[id] || 0) + 1 })));
   };
-  const weapon = (w, weight) => {
-    if (w.evolved) return;
-    if (isMaxed(w)) out.push({ kind: 'evolve', id: w.id });
-    else pool.push({ kind: 'weapon', id: w.id, level: w.level + 1, weight });
-  };
-  const extra = (id, weight = 1) => { const level = S.relics[id] || 0; if (level < RELICS[id].max) pool.push({ kind: 'relic', id, level: level + 1, weight }); };
-  if (from === 'extra') {
-    const free = ids => ids.filter(id => !S.weapons.some(w => w.id === id));
-    const offer = free(HERO_WEAPONS[playing()]), others = free(Object.values(HERO_WEAPONS).flat()).filter(id => !offer.includes(id));
-    while (offer.length < 3) offer.push(others.splice(Math.floor(Math.random() * others.length), 1)[0]);
-    for (const id of offer) pool.push({ kind: 'weapon', id, level: 1, weight: 1 });
-  } else if (from === 'extraBuild') {
-    const w = S.weapons.at(-1);
-    return Object.keys(EXTRA_BUILDS[w.id]).map(id => ({ kind: 'extraBuild', id, weapon: w.id }));
-  } else if (from === 'boss') relics();
-  else if (from === 'chest') {
-    const builds = BUILDS[playing()];
-    if (!S.build) for (const id in builds) pool.push({ kind: 'build', id, weight: 1 });
+  let out = [];
+  if (from === 'build') return Object.keys(BUILDS[playing()]).map(id => ({ kind: 'build', id }));
+  if (from === 'chest') {
+    const tracks = S.build ? BUILDS[playing()][S.build][2] : ['bpow', 'bspd', 'bsize'];
+    const ready = S.build && !S.relics.bfinal && tracks.reduce((n, id) => n + (S.relics[id] || 0), 0) >= 5;
+    out = [...(ready ? [{ kind: 'relic', id: 'bfinal', level: 1 }] : []), ...grow(S.weapons[0]), ...track(tracks)];
+  } else if (from === 'level') {
+    const power = track(POWER_UPS), plain = abilities.find(w => !w.build);
+    if (plain) out = [...Object.keys(EXTRA_BUILDS[plain.id]).map(id => ({ kind: 'extraBuild', id, weapon: plain.id })), ...power];
     else {
-      const tracks = builds[S.build][2];
-      if (tracks.reduce((n, id) => n + (S.relics[id] || 0), 0) >= 5 && !S.relics.bfinal) out.push({ kind: 'relic', id: 'bfinal', level: 1 });
-      tracks.forEach(id => { if (!RELICS[id].max) RELICS[id].max = 3; extra(id); });
+      const ups = mix(abilities.flatMap(grow)).sort((a, b) => (b.kind === 'evolve') - (a.kind === 'evolve'));
+      const fresh = S.weapons.length < ACT_WEAPONS[S.act] ? newAbilities(mix).map(id => ({ kind: 'weapon', id, level: 1 })) : [];
+      // One power up, one ability, and one more of either. A new ability is always on offer while there is room.
+      const main = fresh.length ? fresh.shift() : ups.shift();
+      const evolve = ups[0] && ups[0].kind === 'evolve' ? [ups.shift()] : [];
+      out = [main, power.shift(), ...evolve, ...mix(abilities.length ? [...ups, ...fresh, ...power] : fresh)].filter(Boolean);
     }
-  } else {
-    for (const w of S.weapons) weapon(w, 3);
-    ['lpow', 'lspd', 'lsize'].forEach(id => extra(id));
   }
-  if (!out.length && !pool.length) relics();
-  while (out.length < 3 && pool.length) {
-    let roll = Math.random() * pool.reduce((sum, c) => sum + c.weight, 0), i = 0;
-    while (i < pool.length - 1 && (roll -= pool[i].weight) > 0) i++;
-    out.push(pool.splice(i, 1)[0]);
-  }
-  if (!out.length) out.push({ kind: 'heal' });
+  if (!out.length) out = relics();
+  if (!out.length) out = [{ kind: 'heal' }];
   return out.slice(0, 3);
 }
 
+// Abilities not carried yet: the character's own first, then those of other characters.
+function newAbilities(mix) {
+  const free = ids => mix(ids.filter(id => !S.weapons.some(w => w.id === id)));
+  const own = free(HERO_WEAPONS[playing()]);
+  return [...own, ...free(Object.values(HERO_WEAPONS).flat()).filter(id => !own.includes(id))].slice(0, 3);
+}
+
+const canReroll = () => S.rerolls > 0 && !S.choices.some(c => c.kind === 'build' || c.kind === 'extraBuild');
 function reroll() {
-  if (!S.choices || S.rerolls <= 0 || S.choiceFrom === 'extraBuild') return false;
+  if (!S.choices || !canReroll()) return false;
   S.rerolls--;
   S.choices = rollChoices();
   return true;
 }
-
 function choose(c) {
   S.choices = null;
   if (c.kind === 'heal') heal(30);
@@ -633,10 +627,7 @@ function choose(c) {
     const owned = S.weapons.find(w => w.id === c.id);
     if (c.kind === 'evolve') { owned.evolved = true; burst(S.hero.x, S.hero.y, 50, WEAPONS[c.id].color); }
     else if (owned) owned.level = c.level;
-    else if (S.weapons.length < ACT_WEAPONS[S.act]) {
-      S.weapons.push({ id: c.id, level: 1, evolved: false, build: null, t: 0.2 });
-      S.pending.unshift('extraBuild');
-    }
+    else if (S.weapons.length < ACT_WEAPONS[S.act]) S.weapons.push({ id: c.id, level: 1, evolved: false, build: null, t: 0.2 });
   }
   S.hero.safeUntil = Math.max(S.hero.safeUntil, S.time + 0.6);
 }

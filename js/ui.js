@@ -124,44 +124,51 @@ function start(weapon) {
 
 function pips(level, max) { return `<span class="pips" aria-label="Level ${level} of ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}</span>`; }
 
+// The four kinds of upgrade, each with its own label and colour everywhere: weapon, ability, power up, relic.
+const kindOf = id => POWER_UPS.includes(id) ? 'power' : RELICS[id].hero ? 'weapon' : 'relic';
 function card(c, i) {
-  if (c.kind === 'heal') return `<button data-pick="${i}"><em>Rest</em><strong>Mend wounds</strong><span>Recover 30 health</span></button>`;
-  if (c.kind === 'build') {
-    const [name, text] = BUILDS[S.weapons[0].id][c.id];
-    return `<button data-pick="${i}" class="c-hero">${icon(WEAPONS[S.weapons[0].id], 42)}<em>Choose your build</em><strong>${name}</strong><span>${text}</span></button>`;
-  }
+  const show = (kind, def, label, name, text, extra = '') => `<button data-pick="${i}" class="c-${kind}">${def ? icon(def, 42) : ''}<em>${label}</em><strong>${name}</strong><span>${text}</span>${extra}</button>`;
+  if (c.kind === 'heal') return show('rest', null, 'Rest', 'Mend wounds', 'Recover 30 health');
+  if (c.kind === 'build') return show('weapon', WEAPONS[playing()], 'Weapon build', ...BUILDS[playing()][c.id].slice(0, 2));
   if (c.kind === 'extraBuild') {
     const [name, range, text] = EXTRA_BUILDS[c.weapon][c.id];
-    return `<button data-pick="${i}" class="c-extra">${icon(WEAPONS[c.weapon], 42)}<em>${range} range</em><strong>${name}</strong><span>${text}</span></button>`;
+    return show('ability', WEAPONS[c.weapon], `Ability build: ${range.toLowerCase()} range`, name, text);
   }
   if (c.kind === 'relic') {
     const r = RELICS[c.id];
-    return `<button data-pick="${i}" class="${r.hero ? 'c-hero' : 'c-relic'}">${icon(r, 42)}<em>${r.hero ? r.label : 'Relic'}</em><strong>${r.name}</strong><span>${r.text}</span>${pips(c.level, r.hero ? r.max || 3 : RELIC_MAX_LEVEL)}</button>`;
+    return show(kindOf(c.id), r, r.hero ? r.label : 'Relic', r.name, r.text, pips(c.level, r.hero ? r.max : RELIC_MAX_LEVEL));
   }
-  const w = WEAPONS[c.id];
-  if (c.kind === 'evolve') return `<button data-pick="${i}" class="evolve">${icon(w, 42)}<em>Evolve ${w.name}</em><strong>${w.evo.name}</strong><span>${w.evo.text}</span></button>`;
-  const basic = c.id === S.weapons[0].id;
-  return `<button data-pick="${i}" class="${basic ? 'c-basic' : 'c-extra'}">${icon(w, 42)}<em>${basic ? 'Basic weapon' : c.level === 1 ? 'New extra weapon' : 'Extra weapon'}</em><strong>${w.name}</strong><span>${c.level === 1 ? w.text : w.levels[c.level - 1].note}</span>${pips(c.level, w.levels.length)}</button>`;
+  const w = WEAPONS[c.id], kind = c.id === playing() ? 'weapon' : 'ability', label = kind === 'weapon' ? 'Weapon' : 'Ability';
+  if (c.kind === 'evolve') return show(`${kind} evolve`, w, `${label} evolves: ${w.name}`, w.evo.name, w.evo.text);
+  return show(kind, w, c.level === 1 ? 'New ability' : `${label} upgrade`, w.name, c.level === 1 ? w.text : w.levels[c.level - 1].note, pips(c.level, w.levels.length));
+}
+
+function choiceTitle() {
+  const ability = S.choices.find(c => c.kind === 'extraBuild');
+  if (S.choiceFrom === 'level') return `Level ${S.level}${ability ? `: choose a build for ${WEAPONS[ability.weapon].name}` : ''}`;
+  return { build: `Level ${WEAPON_BUILD_LEVEL}: choose your weapon's build`, chest: 'Chest: upgrade your weapon', boss: 'Boss slain: take a relic' }[S.choiceFrom];
 }
 
 function showChoices() {
   const evolving = S.choices.some(c => c.kind === 'evolve');
-  const title = { extra: S.act ? `Act ${S.act + 1}: choose another weapon` : 'Choose an extra weapon', extraBuild: `Choose a build for ${WEAPONS[S.weapons.at(-1).id].name}`, level: `Level ${S.level}`, chest: 'You open the chest', boss: 'Spoils of the fallen', head: 'A gift before you go' }[S.choiceFrom];
   sound(evolving ? 'evolve' : 'level');
-  showPanel(`<h2>${title}${evolving ? ': a weapon can evolve' : ''}</h2>
+  showPanel(`<h2>${choiceTitle()}</h2>
     <div class="cards">${S.choices.map(card).join('')}</div>
-    ${S.rerolls > 0 && S.choiceFrom !== 'extraBuild' ? `<div class="actions"><button data-act="reroll">Swap cards (${S.rerolls} left)</button></div>` : ''}
+    ${canReroll() ? `<div class="actions"><button data-act="reroll">Swap cards (${S.rerolls} left)</button></div>` : ''}
     ${touch ? '' : `<p class="hint">Click a card, or press ${S.choices.length > 1 ? `1 to ${S.choices.length}` : '1'}.</p>`}`, 'choices');
 }
-
 function showPause() {
   paused = true;
   const pct = x => `${Math.round(x * 100)}%`;
   const stats = [['Health', `${Math.ceil(S.hero.hp)} of ${maxHp()}`], ['Move speed', pct(1 + bonus('boots'))], ['Damage', pct(1 + bonus('might'))],
     ['Weapon speed', pct(1 + bonus('haste'))], ['Weapon size', pct(1 + bonus('reach'))], ['Damage taken', pct(1 - Math.min(0.65, bonus('ward')))],
     ['Critical chance', pct(bonus('crit'))]];
-  const carried = S.weapons.map((w, i) => (i ? w.build && EXTRA_BUILDS[w.id][w.build][0] : S.build && BUILDS[w.id][S.build][0])
-    ? `<li>${icon(WEAPONS[w.id], 22)} ${WEAPONS[w.id].name}: ${i ? EXTRA_BUILDS[w.id][w.build][0] : BUILDS[w.id][S.build][0]}</li>` : `<li>${icon(WEAPONS[w.id], 22)} ${WEAPONS[w.id].name}</li>`).join('');
+  const line = (def, text) => `<li>${icon(def, 22)} ${text}</li>`, group = (name, lines) => lines.length ? `<li class="group">${name}</li>${lines.join('')}` : '';
+  const fighter = (w, build) => line(WEAPONS[w.id], (w.evolved ? WEAPONS[w.id].evo.name : `${WEAPONS[w.id].name}, level ${w.level}`) + (build ? `: ${build[0]}` : ''));
+  const owned = kind => Object.keys(S.relics).filter(id => kindOf(id) === kind).map(id => line(RELICS[id], `${RELICS[id].name}, level ${S.relics[id]}`));
+  const carried = group('Weapon', [fighter(S.weapons[0], S.build && BUILDS[playing()][S.build]), ...owned('weapon')])
+    + group('Abilities', S.weapons.slice(1).map(w => fighter(w, w.build && EXTRA_BUILDS[w.id][w.build])))
+    + group('Power ups', owned('power')) + group('Relics', owned('relic'));
   showPanel(`<h2>Paused</h2><ul class="carried">${carried}</ul><dl class="stats">${stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <div class="actions"><button data-act="resume" class="main">Resume</button><button data-act="sound">Sound: ${muted ? 'off' : 'on'}</button>${fullButton()}<button data-act="quit">End run</button></div>`, 'pause');
 }
@@ -228,8 +235,8 @@ function updateHud() {
   shown = key;
   $('build').innerHTML = `<div>${S.weapons.map(w => {
     const d = WEAPONS[w.id];
-    return `<div class="slot ${w.evolved ? 'evolved' : ''}" title="${w.evolved ? d.evo.name : d.name}">${icon(d)}<small>${w.evolved ? '★' : w.level}</small></div>`;
-  }).join('')}</div><div>${Object.entries(S.relics).map(([id, level]) => `<div class="slot relic" title="${RELICS[id].name}">${icon(RELICS[id], 20)}<small>${level}</small></div>`).join('')}</div>`;
+    return `<div class="slot s-${w === S.weapons[0] ? 'weapon' : 'ability'} ${w.evolved ? 'evolved' : ''}" title="${w.evolved ? d.evo.name : d.name}">${icon(d)}<small>${w.evolved ? '★' : w.level}</small></div>`;
+  }).join('')}</div><div>${Object.entries(S.relics).map(([id, level]) => `<div class="slot relic s-${kindOf(id)}" title="${RELICS[id].name}">${icon(RELICS[id], 20)}<small>${level}</small></div>`).join('')}</div>`;
 }
 
 // ---------- Input ----------

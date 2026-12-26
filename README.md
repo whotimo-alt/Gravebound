@@ -2,10 +2,11 @@
 
 A dark fantasy survivor game for the browser. Your weapons strike on their own. You keep moving, gather souls, and build them into something terrible.
 
-- **Five stages**, each with its own enemies and bosses, ending with Morwen, the Last Queen
-- **Ten weapons**, each with five levels and an evolved form
-- **Twelve relics** that change your health, speed, damage and more during a run
-- **Chests** that hold an upgrade or mend your wounds
+- **Three acts**, each with its own enemies and bosses, ending with Morwen, the Last Queen
+- **Weapon:** every character has one. Choose its build at level 3, and upgrade it with chests
+- **Abilities:** learned and upgraded by leveling up. You can hold one in act 1, two in act 2 and three in act 3, and each has a close and a long range build
+- **Power ups:** also from leveling up. They strengthen your weapon and all your abilities
+- **Relics:** dropped by bosses. They change your health, speed, damage and more for the rest of the run
 - **Blessings**, bought with grave coins and kept forever
 
 It is plain HTML, CSS and JavaScript. There is nothing to install or build, and all art and sound is made in code.
@@ -37,7 +38,7 @@ The address appears on that page after a minute or two.
 
 | File | What is in it |
 |---|---|
-| `js/weapons.js` | Weapons, their levels and evolutions |
+| `js/weapons.js` | Weapons and abilities, their levels and evolutions |
 | `js/data.js` | Stages, enemies, bosses, relics, blessings, chests and difficulty |
 | `js/game.js` | The rules: movement, combat, spawning, upgrades |
 | `js/render.js` | All drawing |
@@ -47,4 +48,4 @@ The address appears on that page after a minute or two.
 | `tools/bot.js` | A bot that plays the campaign, for testing balance |
 | `tools/serve.ps1` | A small local web server for Windows, at `http://localhost:8123` |
 
-To add an extra weapon, copy an entry in `js/weapons.js`, add its id to `HERO_WEAPONS` in `js/data.js`, and give it two builds in `EXTRA_BUILDS`.
+To add an ability, copy an entry in `js/weapons.js`, add its id to `HERO_WEAPONS` in `js/data.js`, and give it two builds in `EXTRA_BUILDS`.

@@ -115,13 +115,24 @@ button { border-radius: 14px; }
 .map button, .starters button, .shop button, .cards button { box-shadow: 0 4px 14px #0004; }
 .actions button { min-width: 140px; }
 
+.cards button.c-weapon { background: #3a1c20; border-color: #e0606c; }
+.cards button.c-ability { background: #172c42; border-color: #5fa8e8; }
+.cards button.c-power { background: #17351f; border-color: #6cc07f; }
 .cards button.c-relic { background: #3a2f16; border-color: #e0b65c; }
-.cards button.c-basic { background: #3a1c20; border-color: #e0606c; }
-.cards button.c-extra { background: #172c42; border-color: #5fa8e8; }
-.cards button.c-hero { background: #2c1f42; border-color: #a983e8; }
+.cards button.evolve { border: 2px solid var(--gold); }
+.cards button em { font-weight: bold; }
+.c-weapon em { color: #ff9aa3; }
+.c-ability em { color: #8cc4f5; }
+.c-power em { color: #93dca3; }
+.c-relic em { color: #f0cc80; }
+.slot.s-weapon { border-color: #e0606c; }
+.slot.s-ability { border-color: #5fa8e8; }
+.slot.s-power { border-color: #6cc07f; }
+.slot.s-relic { border-color: #e0b65c; }
 .starters img { grid-row: 1 / 3; }
 
 #panel h1, #panel h2 { text-shadow: 0 3px 14px #000c; letter-spacing: .02em; }
 .cards button, .starters button, .menu button.main { background-image: linear-gradient(160deg, #ffffff12, #0000 55%); }
 .carried { list-style: none; margin: 0 auto 18px; padding: 0; display: grid; gap: 6px; justify-content: center; }
 .carried li { display: flex; align-items: center; gap: 8px; }
+.carried .group { margin-top: 8px; color: var(--ash); font-weight: bold; }
